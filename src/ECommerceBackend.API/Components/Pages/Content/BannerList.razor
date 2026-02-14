@@ -1,0 +1,63 @@
+@page "/admin/banners"
+@inject IBannerService BannerService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Banners</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="Create" Class="mb-4">New Banner</MudButton>
+
+@if (_banners != null)
+{
+    <MudTable Items="@_banners" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Title</MudTh>
+            <MudTh>Position</MudTh>
+            <MudTh>Order</MudTh>
+            <MudTh>Active</MudTh>
+            <MudTh>Schedule</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Title</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small">@context.Position</MudChip></MudTd>
+            <MudTd>@context.DisplayOrder</MudTd>
+            <MudTd><MudIcon Icon="@(context.IsActive ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)"
+                            Color="@(context.IsActive ? Color.Success : Color.Error)" /></MudTd>
+            <MudTd>@(context.StartDate?.ToString("MMM dd") ?? "—") → @(context.EndDate?.ToString("MMM dd") ?? "—")</MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => Delete(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<BannerDto>? _banners;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load() => _banners = await BannerService.GetAllBannersAsync();
+
+    private async Task Create()
+    {
+        var dialog = await DialogService.ShowAsync<BannerFormDialog>("New Banner",
+            new DialogParameters(), new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled) await Load();
+    }
+
+    private async Task Delete(BannerDto banner)
+    {
+        var confirm = await DialogService.ShowMessageBox("Delete Banner",
+            $"Delete '{banner.Title}'?", yesText: "Delete", cancelText: "Cancel");
+        if (confirm == true)
+        {
+            await BannerService.DeleteBannerAsync(banner.Id);
+            Snackbar.Add("Banner deleted.", Severity.Success);
+            await Load();
+        }
+    }
+}

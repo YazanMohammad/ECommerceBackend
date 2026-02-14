@@ -1,0 +1,95 @@
+@page "/admin/settings"
+@inject ISiteSettingService SettingService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Settings</MudText>
+
+<MudTabs Elevation="2" Rounded="true" ApplyEffectsToContainer="true" PanelClass="pa-6">
+    <MudTabPanel Text="General" Icon="@Icons.Material.Filled.Store">
+        @RenderGroup("General")
+    </MudTabPanel>
+    <MudTabPanel Text="Shipping" Icon="@Icons.Material.Filled.LocalShipping">
+        @RenderGroup("Shipping")
+    </MudTabPanel>
+    <MudTabPanel Text="Tax" Icon="@Icons.Material.Filled.Receipt">
+        @RenderGroup("Tax")
+    </MudTabPanel>
+    <MudTabPanel Text="Appearance" Icon="@Icons.Material.Filled.Palette">
+        @RenderGroup("Appearance")
+    </MudTabPanel>
+</MudTabs>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4"
+           OnClick="SaveSettings" StartIcon="@Icons.Material.Filled.Save">
+    Save All Settings
+</MudButton>
+
+@code {
+    private List<SiteSettingDto>? _settings;
+    private Dictionary<string, string> _values = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await SettingService.GetAllSettingsAsync();
+        _values = _settings.ToDictionary(s => s.Key, s => s.Value);
+    }
+
+    private RenderFragment RenderGroup(string group) => __builder =>
+    {
+        var groupSettings = _settings?.Where(s => s.Group == group).ToList();
+        if (groupSettings == null) return;
+
+        foreach (var setting in groupSettings)
+        {
+            <div class="mb-4">
+                @switch (setting.ValueType)
+                {
+                    case "bool":
+                        var boolVal = bool.TryParse(_values.GetValueOrDefault(setting.Key), out var b) && b;
+                        <MudSwitch T="bool" Value="@boolVal" Label="@(setting.DisplayName ?? setting.Key)"
+                                   ValueChanged="@(v => _values[setting.Key] = v.ToString().ToLower())"
+                                   Color="Color.Primary" />
+                        break;
+                    case "color":
+                        <MudTextField Value="@_values.GetValueOrDefault(setting.Key, "")"
+                                      ValueChanged="@((string v) => _values[setting.Key] = v)"
+                                      Label="@(setting.DisplayName ?? setting.Key)"
+                                      InputType="InputType.Color" />
+                        break;
+                    case "decimal":
+                        <MudTextField Value="@_values.GetValueOrDefault(setting.Key, "")"
+                                      ValueChanged="@((string v) => _values[setting.Key] = v)"
+                                      Label="@(setting.DisplayName ?? setting.Key)"
+                                      InputType="InputType.Number" />
+                        break;
+                    default:
+                        <MudTextField Value="@_values.GetValueOrDefault(setting.Key, "")"
+                                      ValueChanged="@((string v) => _values[setting.Key] = v)"
+                                      Label="@(setting.DisplayName ?? setting.Key)" />
+                        break;
+                }
+                @if (!string.IsNullOrEmpty(setting.Description))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@setting.Description</MudText>
+                }
+            </div>
+        }
+    };
+
+    private async Task SaveSettings()
+    {
+        try
+        {
+            var batch = new UpdateSettingsBatchDto
+            {
+                Settings = _values.Select(kv => new UpdateSettingDto { Key = kv.Key, Value = kv.Value }).ToList()
+            };
+            await SettingService.UpdateSettingsAsync(batch);
+            Snackbar.Add("Settings saved successfully.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+}

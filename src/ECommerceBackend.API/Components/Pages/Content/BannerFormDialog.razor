@@ -1,0 +1,40 @@
+@inject IBannerService BannerService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="_model.Title" Label="Title" Required="true" Class="mb-3" />
+        <MudTextField @bind-Value="_model.Subtitle" Label="Subtitle" Class="mb-3" />
+        <MudTextField @bind-Value="_model.ImageUrl" Label="Image URL" Required="true" Class="mb-3" />
+        <MudTextField @bind-Value="_model.LinkUrl" Label="Link URL" Class="mb-3" />
+        <MudSelect @bind-Value="_model.Position" Label="Position" Class="mb-3">
+            <MudSelectItem Value="@("hero")">Hero</MudSelectItem>
+            <MudSelectItem Value="@("sidebar")">Sidebar</MudSelectItem>
+            <MudSelectItem Value="@("footer")">Footer</MudSelectItem>
+        </MudSelect>
+        <MudNumericField @bind-Value="_model.DisplayOrder" Label="Display Order" Min="0" Class="mb-3" />
+        <MudCheckBox @bind-Value="_model.IsActive" Label="Active" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">Create</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    private CreateBannerDto _model = new() { IsActive = true, Position = "hero" };
+
+    private async Task Submit()
+    {
+        try
+        {
+            await BannerService.CreateBannerAsync(_model);
+            Snackbar.Add("Banner created.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

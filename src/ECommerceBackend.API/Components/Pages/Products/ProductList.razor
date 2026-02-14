@@ -1,0 +1,111 @@
+@page "/admin/products"
+@inject IProductService ProductService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Products</MudText>
+
+<MudPaper Class="pa-4 mb-4" Elevation="2">
+    <MudGrid>
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="_search" Label="Search products" Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true"
+                          OnKeyUp="OnSearch" />
+        </MudItem>
+        <MudItem xs="12" sm="6" Class="d-flex justify-end align-center">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenCreateDialog">New Product</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (_products != null)
+{
+    <MudTable Items="@_products.Items" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>SKU</MudTh>
+            <MudTh>Price</MudTh>
+            <MudTh>Stock</MudTh>
+            <MudTh>Category</MudTh>
+            <MudTh>Active</MudTh>
+            <MudTh>Featured</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Name</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small">@context.Slug</MudChip></MudTd>
+            <MudTd>@context.Price.ToString("C")</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@(context.StockQuantity <= 5 ? Color.Error : Color.Success)">
+                    @context.StockQuantity
+                </MudChip>
+            </MudTd>
+            <MudTd>@context.CategoryName</MudTd>
+            <MudTd><MudIcon Icon="@(context.IsActive ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)"
+                            Color="@(context.IsActive ? Color.Success : Color.Error)" /></MudTd>
+            <MudTd><MudIcon Icon="@(context.IsFeatured ? Icons.Material.Filled.Star : Icons.Material.Filled.StarBorder)"
+                            Color="@(context.IsFeatured ? Color.Warning : Color.Default)" /></MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                               OnClick="@(() => OpenEditDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => DeleteProduct(context))" />
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<ProductDto>? _products;
+    private string _search = "";
+
+    protected override async Task OnInitializedAsync() => await LoadProducts();
+
+    private async Task LoadProducts()
+    {
+        _products = await ProductService.GetProductsAsync(new ProductQueryParameters
+        {
+            Search = _search,
+            PageSize = 20
+        });
+    }
+
+    private async Task OnSearch(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadProducts();
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var dialog = await DialogService.ShowAsync<ProductFormDialog>("New Product",
+            new DialogParameters(), new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled) await LoadProducts();
+    }
+
+    private async Task OpenEditDialog(ProductDto product)
+    {
+        var parameters = new DialogParameters { ["ProductId"] = product.Id };
+        var dialog = await DialogService.ShowAsync<ProductFormDialog>("Edit Product",
+            parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled) await LoadProducts();
+    }
+
+    private async Task DeleteProduct(ProductDto product)
+    {
+        var confirm = await DialogService.ShowMessageBox("Delete Product",
+            $"Are you sure you want to delete '{product.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+        if (confirm == true)
+        {
+            await ProductService.DeleteProductAsync(product.Id);
+            Snackbar.Add("Product deleted.", Severity.Success);
+            await LoadProducts();
+        }
+    }
+}

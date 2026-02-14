@@ -1,0 +1,66 @@
+@page "/admin/users"
+@inject IUserService UserService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Users</MudText>
+
+@if (_users != null)
+{
+    <MudTable Items="@_users.Items" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Email</MudTh>
+            <MudTh>Role</MudTh>
+            <MudTh>Active</MudTh>
+            <MudTh>Joined</MudTh>
+            <MudTh>Last Login</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.FirstName @context.LastName</MudTd>
+            <MudTd>@context.Email</MudTd>
+            <MudTd>
+                <MudSelect T="string" Value="@context.Roles.FirstOrDefault()" Dense="true" Margin="Margin.Dense"
+                           ValueChanged="@(r => UpdateRole(context.Id, r))">
+                    <MudSelectItem Value="@("Admin")">Admin</MudSelectItem>
+                    <MudSelectItem Value="@("Customer")">Customer</MudSelectItem>
+                </MudSelect>
+            </MudTd>
+            <MudTd>
+                <MudSwitch T="bool" Value="@context.IsActive" Color="Color.Success"
+                           ValueChanged="@(v => ToggleStatus(context.Id, v))" />
+            </MudTd>
+            <MudTd>@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+            <MudTd>@(context.LastLoginAt?.ToString("MMM dd, yyyy") ?? "Never")</MudTd>
+            <MudTd></MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<UserDto>? _users;
+
+    protected override async Task OnInitializedAsync() => await LoadUsers();
+
+    private async Task LoadUsers()
+    {
+        _users = await UserService.GetUsersAsync(new QueryParameters { PageSize = 20 });
+    }
+
+    private async Task ToggleStatus(string userId, bool isActive)
+    {
+        await UserService.UpdateUserStatusAsync(userId, new UpdateUserStatusDto { IsActive = isActive });
+        Snackbar.Add($"User {(isActive ? "activated" : "deactivated")}.", Severity.Success);
+        await LoadUsers();
+    }
+
+    private async Task UpdateRole(string userId, string role)
+    {
+        await UserService.UpdateUserRoleAsync(userId, new UpdateUserRoleDto { Role = role });
+        Snackbar.Add("User role updated.", Severity.Success);
+        await LoadUsers();
+    }
+}

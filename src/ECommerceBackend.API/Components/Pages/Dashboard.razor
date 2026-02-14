@@ -1,0 +1,99 @@
+@page "/admin"
+@inject IDashboardService DashboardService
+
+<MudText Typo="Typo.h4" Class="mb-4">Dashboard</MudText>
+
+@if (_stats != null)
+{
+    <MudGrid>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.subtitle2" Color="Color.Primary">Total Revenue</MudText>
+                <MudText Typo="Typo.h5">@_stats.TotalRevenue.ToString("C")</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Success">Today: @_stats.RevenueToday.ToString("C")</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.subtitle2" Color="Color.Secondary">Total Orders</MudText>
+                <MudText Typo="Typo.h5">@_stats.TotalOrders</MudText>
+                <MudText Typo="Typo.caption">Today: @_stats.OrdersToday | Pending: @_stats.PendingOrders</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.subtitle2" Color="Color.Tertiary">Customers</MudText>
+                <MudText Typo="Typo.h5">@_stats.TotalCustomers</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="3">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.subtitle2" Color="Color.Warning">Products</MudText>
+                <MudText Typo="Typo.h5">@_stats.TotalProducts</MudText>
+                <MudText Typo="Typo.caption" Color="Color.Error">Low Stock: @_stats.LowStockProducts</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@if (_recentOrders?.Any() == true)
+{
+    <MudText Typo="Typo.h6" Class="mt-6 mb-2">Recent Orders</MudText>
+    <MudTable Items="@_recentOrders" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Order #</MudTh>
+            <MudTh>Customer</MudTh>
+            <MudTh>Total</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Date</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.OrderNumber</MudTd>
+            <MudTd>@context.CustomerName</MudTd>
+            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="GetStatusColor(context.Status)">@context.Status</MudChip></MudTd>
+            <MudTd>@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@if (_topProducts?.Any() == true)
+{
+    <MudText Typo="Typo.h6" Class="mt-6 mb-2">Top Products</MudText>
+    <MudTable Items="@_topProducts" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Product</MudTh>
+            <MudTh>Total Sold</MudTh>
+            <MudTh>Revenue</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ProductName</MudTd>
+            <MudTd>@context.TotalSold</MudTd>
+            <MudTd>@context.TotalRevenue.ToString("C")</MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private DashboardStatsDto? _stats;
+    private List<RecentOrderDto>? _recentOrders;
+    private List<TopProductDto>? _topProducts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _stats = await DashboardService.GetStatsAsync();
+        _recentOrders = await DashboardService.GetRecentOrdersAsync(5);
+        _topProducts = await DashboardService.GetTopProductsAsync(5);
+    }
+
+    private Color GetStatusColor(string status) => status switch
+    {
+        "Pending" => Color.Warning,
+        "Confirmed" => Color.Info,
+        "Processing" => Color.Primary,
+        "Shipped" => Color.Secondary,
+        "Delivered" => Color.Success,
+        "Cancelled" => Color.Error,
+        _ => Color.Default
+    };
+}

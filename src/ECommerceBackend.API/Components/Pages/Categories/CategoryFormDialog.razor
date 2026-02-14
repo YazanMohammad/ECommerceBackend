@@ -1,0 +1,76 @@
+@inject ICategoryService CategoryService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" Class="mb-3" />
+        <MudTextField @bind-Value="_model.Description" Label="Description" Lines="2" Class="mb-3" />
+        <MudTextField @bind-Value="_model.ImageUrl" Label="Image URL" Class="mb-3" />
+        <MudNumericField @bind-Value="_model.DisplayOrder" Label="Display Order" Min="0" Class="mb-3" />
+        <MudSelect @bind-Value="_model.ParentCategoryId" Label="Parent Category" Clearable="true" Class="mb-3">
+            @if (Categories != null)
+            {
+                @foreach (var cat in Categories.Where(c => c.Id != CategoryId))
+                {
+                    <MudSelectItem Value="@((int?)cat.Id)">@cat.Name</MudSelectItem>
+                }
+            }
+        </MudSelect>
+        <MudCheckBox @bind-Value="_model.IsActive" Label="Active" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">
+            @(_isEdit ? "Update" : "Create")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int? CategoryId { get; set; }
+    [Parameter] public List<CategoryDto>? Categories { get; set; }
+
+    private CreateCategoryDto _model = new();
+    private bool _isEdit;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (CategoryId.HasValue)
+        {
+            _isEdit = true;
+            var cat = await CategoryService.GetCategoryByIdAsync(CategoryId.Value);
+            if (cat != null)
+            {
+                _model = new CreateCategoryDto
+                {
+                    Name = cat.Name, Description = cat.Description, ImageUrl = cat.ImageUrl,
+                    DisplayOrder = cat.DisplayOrder, IsActive = cat.IsActive,
+                    ParentCategoryId = cat.ParentCategoryId
+                };
+            }
+        }
+    }
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (_isEdit)
+                await CategoryService.UpdateCategoryAsync(CategoryId!.Value, new UpdateCategoryDto
+                {
+                    Name = _model.Name, Description = _model.Description, ImageUrl = _model.ImageUrl,
+                    DisplayOrder = _model.DisplayOrder, IsActive = _model.IsActive,
+                    ParentCategoryId = _model.ParentCategoryId
+                });
+            else
+                await CategoryService.CreateCategoryAsync(_model);
+
+            Snackbar.Add(_isEdit ? "Category updated." : "Category created.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

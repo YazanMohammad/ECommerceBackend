@@ -1,0 +1,130 @@
+@inject IProductService ProductService
+@inject ICategoryService CategoryService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_model.Name" Label="Name" Required="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_model.SKU" Label="SKU" Required="true" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField @bind-Value="_model.Price" Label="Price" Format="F2" Min="0" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField @bind-Value="_model.CompareAtPrice" Label="Compare At Price" Format="F2" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField @bind-Value="_model.StockQuantity" Label="Stock" Min="0" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect @bind-Value="_model.CategoryId" Label="Category" Required="true">
+                    @foreach (var cat in _categories)
+                    {
+                        <MudSelectItem Value="@cat.Id">@cat.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudCheckBox @bind-Value="_model.IsActive" Label="Active" />
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudCheckBox @bind-Value="_model.IsFeatured" Label="Featured" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_model.ShortDescription" Label="Short Description" Lines="2" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_model.Description" Label="Full Description" Lines="4" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField @bind-Value="_model.Weight" Label="Weight (kg)" Format="F2" Min="0" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField @bind-Value="_model.LowStockThreshold" Label="Low Stock Alert" Min="0" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudCheckBox @bind-Value="_model.TrackInventory" Label="Track Inventory" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_model.MetaTitle" Label="Meta Title (SEO)" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_model.MetaDescription" Label="Meta Description (SEO)" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">
+            @(_isEdit ? "Update" : "Create")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int? ProductId { get; set; }
+
+    private CreateProductDto _model = new();
+    private List<CategoryDto> _categories = new();
+    private bool _isEdit;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await CategoryService.GetAllCategoriesAsync();
+
+        if (ProductId.HasValue)
+        {
+            _isEdit = true;
+            var product = await ProductService.GetProductByIdAsync(ProductId.Value);
+            if (product != null)
+            {
+                _model = new CreateProductDto
+                {
+                    Name = product.Name, SKU = product.SKU, Price = product.Price,
+                    CompareAtPrice = product.CompareAtPrice, CostPrice = product.CostPrice,
+                    StockQuantity = product.StockQuantity, CategoryId = product.CategoryId,
+                    IsActive = product.IsActive, IsFeatured = product.IsFeatured,
+                    ShortDescription = product.ShortDescription, Description = product.Description,
+                    Weight = product.Weight, LowStockThreshold = product.LowStockThreshold,
+                    TrackInventory = product.TrackInventory, MetaTitle = product.MetaTitle,
+                    MetaDescription = product.MetaDescription
+                };
+            }
+        }
+    }
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (_isEdit)
+                await ProductService.UpdateProductAsync(ProductId!.Value, new UpdateProductDto
+                {
+                    Name = _model.Name, SKU = _model.SKU, Price = _model.Price,
+                    CompareAtPrice = _model.CompareAtPrice, CostPrice = _model.CostPrice,
+                    StockQuantity = _model.StockQuantity, CategoryId = _model.CategoryId,
+                    IsActive = _model.IsActive, IsFeatured = _model.IsFeatured,
+                    ShortDescription = _model.ShortDescription, Description = _model.Description,
+                    Weight = _model.Weight, LowStockThreshold = _model.LowStockThreshold,
+                    TrackInventory = _model.TrackInventory, MetaTitle = _model.MetaTitle,
+                    MetaDescription = _model.MetaDescription
+                });
+            else
+                await ProductService.CreateProductAsync(_model);
+
+            Snackbar.Add(_isEdit ? "Product updated." : "Product created.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

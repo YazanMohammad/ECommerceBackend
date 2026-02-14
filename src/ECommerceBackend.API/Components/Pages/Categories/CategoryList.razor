@@ -1,0 +1,81 @@
+@page "/admin/categories"
+@inject ICategoryService CategoryService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Categories</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="OpenCreateDialog" Class="mb-4">New Category</MudButton>
+
+@if (_categories != null)
+{
+    <MudTable Items="@_categories" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Slug</MudTh>
+            <MudTh>Parent</MudTh>
+            <MudTh>Order</MudTh>
+            <MudTh>Products</MudTh>
+            <MudTh>Active</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd><strong>@context.Name</strong></MudTd>
+            <MudTd>@context.Slug</MudTd>
+            <MudTd>@(context.ParentCategoryName ?? "—")</MudTd>
+            <MudTd>@context.DisplayOrder</MudTd>
+            <MudTd>@context.ProductCount</MudTd>
+            <MudTd><MudIcon Icon="@(context.IsActive ? Icons.Material.Filled.Check : Icons.Material.Filled.Close)"
+                            Color="@(context.IsActive ? Color.Success : Color.Error)" /></MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                               OnClick="@(() => OpenEditDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => DeleteCategory(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<CategoryDto>? _categories;
+
+    protected override async Task OnInitializedAsync() => await LoadCategories();
+
+    private async Task LoadCategories() => _categories = await CategoryService.GetAllCategoriesAsync();
+
+    private async Task OpenCreateDialog()
+    {
+        var parameters = new DialogParameters { ["Categories"] = _categories };
+        var dialog = await DialogService.ShowAsync<CategoryFormDialog>("New Category",
+            parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled) await LoadCategories();
+    }
+
+    private async Task OpenEditDialog(CategoryDto category)
+    {
+        var parameters = new DialogParameters { ["CategoryId"] = category.Id, ["Categories"] = _categories };
+        var dialog = await DialogService.ShowAsync<CategoryFormDialog>("Edit Category",
+            parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+        var result = await dialog.Result;
+        if (result != null && !result.Canceled) await LoadCategories();
+    }
+
+    private async Task DeleteCategory(CategoryDto category)
+    {
+        var confirm = await DialogService.ShowMessageBox("Delete Category",
+            $"Delete '{category.Name}'?", yesText: "Delete", cancelText: "Cancel");
+        if (confirm == true)
+        {
+            try
+            {
+                await CategoryService.DeleteCategoryAsync(category.Id);
+                Snackbar.Add("Category deleted.", Severity.Success);
+                await LoadCategories();
+            }
+            catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+        }
+    }
+}

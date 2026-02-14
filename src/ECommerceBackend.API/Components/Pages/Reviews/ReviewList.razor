@@ -1,0 +1,78 @@
+@page "/admin/reviews"
+@inject IReviewService ReviewService
+@inject ISnackbar Snackbar
+
+<MudText Typo="Typo.h4" Class="mb-4">Reviews</MudText>
+
+<MudToggleGroup T="bool?" @bind-Value="_filterApproved" Class="mb-4" Color="Color.Primary" Outline="true">
+    <MudToggleItem Value="@((bool?)null)" Text="All" />
+    <MudToggleItem Value="@((bool?)false)" Text="Pending" />
+    <MudToggleItem Value="@((bool?)true)" Text="Approved" />
+</MudToggleGroup>
+
+@if (_reviews != null)
+{
+    <MudTable Items="@_reviews.Items" Dense="true" Hover="true" Elevation="2">
+        <HeaderContent>
+            <MudTh>Product</MudTh>
+            <MudTh>User</MudTh>
+            <MudTh>Rating</MudTh>
+            <MudTh>Comment</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Date</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.ProductName</MudTd>
+            <MudTd>@context.UserName</MudTd>
+            <MudTd><MudRating ReadOnly="true" SelectedValue="@context.Rating" Size="Size.Small" /></MudTd>
+            <MudTd Style="max-width: 300px; overflow: hidden; text-overflow: ellipsis;">@context.Comment</MudTd>
+            <MudTd>
+                <MudChip T="string" Size="Size.Small" Color="@(context.IsApproved ? Color.Success : Color.Warning)">
+                    @(context.IsApproved ? "Approved" : "Pending")
+                </MudChip>
+            </MudTd>
+            <MudTd>@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+            <MudTd>
+                @if (!context.IsApproved)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Success" Size="Size.Small"
+                                   OnClick="@(() => Approve(context.Id))" Title="Approve" />
+                }
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                               OnClick="@(() => Delete(context.Id))" Title="Delete" />
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<ReviewDto>? _reviews;
+    private bool? _filterApproved;
+
+    protected override async Task OnInitializedAsync() => await LoadReviews();
+
+    protected override async Task OnParametersSetAsync() => await LoadReviews();
+
+    private async Task LoadReviews()
+    {
+        _reviews = await ReviewService.GetAllReviewsAsync(new QueryParameters { PageSize = 20 }, _filterApproved);
+    }
+
+    private async Task Approve(int id)
+    {
+        await ReviewService.ApproveReviewAsync(id);
+        Snackbar.Add("Review approved.", Severity.Success);
+        await LoadReviews();
+    }
+
+    private async Task Delete(int id)
+    {
+        await ReviewService.DeleteReviewAsync(id);
+        Snackbar.Add("Review deleted.", Severity.Success);
+        await LoadReviews();
+    }
+}

@@ -1,0 +1,48 @@
+@inject ICouponService CouponService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <DialogContent>
+        <MudTextField @bind-Value="_model.Code" Label="Code" Required="true" Class="mb-3" />
+        <MudTextField @bind-Value="_model.Description" Label="Description" Class="mb-3" />
+        <MudSelect @bind-Value="_model.DiscountType" Label="Discount Type" Class="mb-3">
+            @foreach (DiscountType type in Enum.GetValues<DiscountType>())
+            {
+                <MudSelectItem Value="@type">@type</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_model.DiscountValue" Label="Discount Value" Format="F2" Min="0m" Class="mb-3" />
+        <MudNumericField @bind-Value="_model.MinimumOrderAmount" Label="Min Order Amount" Format="F2" Class="mb-3" />
+        <MudNumericField @bind-Value="_model.MaximumDiscountAmount" Label="Max Discount Amount" Format="F2" Class="mb-3" />
+        <MudDatePicker @bind-Date="_startDate" Label="Start Date" Class="mb-3" />
+        <MudDatePicker @bind-Date="_endDate" Label="End Date" Class="mb-3" />
+        <MudNumericField @bind-Value="_model.UsageLimit" Label="Usage Limit" Class="mb-3" />
+        <MudCheckBox @bind-Value="_model.IsActive" Label="Active" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Submit">Create</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    private CreateCouponDto _model = new() { IsActive = true };
+    private DateTime? _startDate = DateTime.Today;
+    private DateTime? _endDate = DateTime.Today.AddMonths(1);
+
+    private async Task Submit()
+    {
+        try
+        {
+            _model.StartDate = _startDate?.ToUniversalTime() ?? DateTime.UtcNow;
+            _model.EndDate = _endDate?.ToUniversalTime() ?? DateTime.UtcNow.AddMonths(1);
+            await CouponService.CreateCouponAsync(_model);
+            Snackbar.Add("Coupon created.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

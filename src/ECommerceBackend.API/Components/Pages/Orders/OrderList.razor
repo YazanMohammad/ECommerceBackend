@@ -1,0 +1,81 @@
+@page "/admin/orders"
+@inject IOrderService OrderService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<MudText Typo="Typo.h4" Class="mb-4">Orders</MudText>
+
+@if (_orders != null)
+{
+    <MudTable Items="@_orders.Items" Dense="true" Hover="true" Elevation="2" OnRowClick="ViewOrder" T="OrderDto">
+        <HeaderContent>
+            <MudTh>Order #</MudTh>
+            <MudTh>Customer</MudTh>
+            <MudTh>Items</MudTh>
+            <MudTh>Total</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Date</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.OrderNumber</MudTd>
+            <MudTd>@context.CustomerName</MudTd>
+            <MudTd>@context.ItemCount</MudTd>
+            <MudTd>@context.TotalAmount.ToString("C")</MudTd>
+            <MudTd><MudChip T="string" Size="Size.Small" Color="GetStatusColor(context.Status)">@context.Status</MudChip></MudTd>
+            <MudTd>@context.CreatedAt.ToString("MMM dd, yyyy")</MudTd>
+            <MudTd>
+                <MudSelect T="OrderStatus" Value="@context.Status" ValueChanged="@(s => UpdateStatus(context.Id, s))"
+                           Dense="true" Margin="Margin.Dense" Style="max-width: 150px;">
+                    @foreach (OrderStatus status in Enum.GetValues<OrderStatus>())
+                    {
+                        <MudSelectItem Value="@status">@status</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+}
+
+@code {
+    private PagedResult<OrderDto>? _orders;
+
+    protected override async Task OnInitializedAsync() => await LoadOrders();
+
+    private async Task LoadOrders()
+    {
+        _orders = await OrderService.GetOrdersAsync(new QueryParameters { PageSize = 20 });
+    }
+
+    private void ViewOrder(TableRowClickEventArgs<OrderDto> args)
+    {
+        Navigation.NavigateTo($"/admin/orders/{args.Item!.Id}");
+    }
+
+    private async Task UpdateStatus(int orderId, OrderStatus newStatus)
+    {
+        try
+        {
+            await OrderService.UpdateOrderStatusAsync(orderId, new UpdateOrderStatusDto { Status = newStatus });
+            Snackbar.Add("Order status updated.", Severity.Success);
+            await LoadOrders();
+        }
+        catch (Exception ex) { Snackbar.Add(ex.Message, Severity.Error); }
+    }
+
+    private Color GetStatusColor(OrderStatus status) => status switch
+    {
+        OrderStatus.Pending => Color.Warning,
+        OrderStatus.Confirmed => Color.Info,
+        OrderStatus.Processing => Color.Primary,
+        OrderStatus.Shipped => Color.Secondary,
+        OrderStatus.Delivered => Color.Success,
+        OrderStatus.Cancelled => Color.Error,
+        OrderStatus.Refunded => Color.Dark,
+        _ => Color.Default
+    };
+}
