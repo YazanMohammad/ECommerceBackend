@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
+import Modal from '../../components/Modal';
 import toast from 'react-hot-toast';
 import { categoriesApi } from '../../api/categories';
 import type { CategoryDto, CreateCategoryDto } from '../../types';
@@ -44,17 +45,16 @@ export default function AdminCategories() {
             </div>
 
             {showForm && (
-                <div className="modal-overlay" onClick={() => setShowForm(false)}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <Modal title={editing ? 'Edit Category' : 'New Category'} onClose={() => setShowForm(false)}>
                         <h2>{editing ? 'Edit Category' : 'New Category'}</h2>
                         <form onSubmit={handleSubmit}>
-                            <div className="form-group mb-md"><label className="form-label">Name</label><input className="form-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Slug</label><input className="form-input" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Description</label><textarea className="form-input w-full" rows={2} value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Image URL</label><input className="form-input" value={form.imageUrl ?? ''} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="admincategories-name">Name</label><input id="admincategories-name" className="form-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="admincategories-slug">Slug</label><input id="admincategories-slug" className="form-input" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="admincategories-description">Description</label><textarea id="admincategories-description" className="form-input w-full" rows={2} value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="admincategories-image-url">Image URL</label><input id="admincategories-image-url" className="form-input" value={form.imageUrl ?? ''} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></div>
                             <div className="form-group mb-md">
-                                <label className="form-label">Parent Category</label>
-                                <select className="form-input" value={form.parentCategoryId ?? ''} onChange={(e) => setForm({ ...form, parentCategoryId: e.target.value ? parseInt(e.target.value) : undefined })}>
+                                <label className="form-label" htmlFor="admincategories-parent-category">Parent Category</label>
+                                <select id="admincategories-parent-category" className="form-input" value={form.parentCategoryId ?? ''} onChange={(e) => setForm({ ...form, parentCategoryId: e.target.value ? parseInt(e.target.value) : undefined })}>
                                     <option value="">None (Top Level)</option>
                                     {categories.filter((c) => c.id !== editing?.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                                 </select>
@@ -64,12 +64,11 @@ export default function AdminCategories() {
                                 <button type="submit" className="btn btn-primary">{editing ? 'Update' : 'Create'}</button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </Modal>
             )}
 
             {loading ? <div className="loading-page"><div className="spinner" /></div> : (
-                <div className="table-container">
+                <div className="table-container" tabIndex={0} role="region" aria-label="Categories table">
                     <table>
                         <thead><tr><th>Name</th><th>Slug</th><th>Products</th><th>Parent</th><th></th></tr></thead>
                         <tbody>
@@ -81,8 +80,8 @@ export default function AdminCategories() {
                                     <td>{categories.find((p) => p.id === c.parentCategoryId)?.name ?? '—'}</td>
                                     <td>
                                         <div className="flex gap-sm">
-                                            <button className="btn btn-ghost btn-sm" onClick={() => openEdit(c)}><Pencil size={14} /></button>
-                                            <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(c.id)}><Trash2 size={14} color="var(--danger)" /></button>
+                                            <button aria-label={`Edit ${c.name}`} className="btn btn-ghost btn-sm" onClick={() => openEdit(c)}><Pencil size={14} /></button>
+                                            <button aria-label={`Delete ${c.name}`} className="btn btn-ghost btn-sm" onClick={() => handleDelete(c.id)}><Trash2 size={14} color="var(--danger)" /></button>
                                         </div>
                                     </td>
                                 </tr>

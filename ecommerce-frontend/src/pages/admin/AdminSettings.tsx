@@ -55,16 +55,18 @@ export default function AdminSettings() {
                     <h3 style={{ fontWeight: 600, marginBottom: 16, textTransform: 'capitalize' }}>{group}</h3>
                     {items.map((s) => (
                         <div key={s.key} className="form-group mb-md">
-                            <label className="form-label">{s.key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}</label>
+                            <label className="form-label" htmlFor={`setting-${s.key}`}>{s.key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}</label>
                             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                                 {s.value && s.value.length > 100 ? (
                                     <textarea
+                                        id={`setting-${s.key}`}
                                         className="form-input w-full" rows={3}
                                         value={edits[s.key] ?? s.value ?? ''}
                                         onChange={(e) => handleChange(s.key, e.target.value)}
                                     />
                                 ) : (
                                     <input
+                                        id={`setting-${s.key}`}
                                         className="form-input w-full"
                                         value={edits[s.key] ?? s.value ?? ''}
                                         onChange={(e) => handleChange(s.key, e.target.value)}

@@ -45,7 +45,7 @@ export default function AdminReviews() {
             </div>
             {loading ? <div className="loading-page"><div className="spinner" /></div> : (
                 <>
-                    <div className="table-container">
+                    <div className="table-container" tabIndex={0} role="region" aria-label="Reviews table">
                         <table>
                             <thead><tr><th>Product</th><th>User</th><th>Rating</th><th>Comment</th><th>Status</th><th></th></tr></thead>
                             <tbody>
@@ -55,7 +55,7 @@ export default function AdminReviews() {
                                         <td>{r.userName}</td>
                                         <td>
                                             <div className="stars">
-                                                {[1, 2, 3, 4, 5].map((s) => <Star key={s} size={12} className={`star ${s <= r.rating ? 'filled' : ''}`} fill={s <= r.rating ? '#fbbf24' : 'none'} color="#fbbf24" />)}
+                                                {[1, 2, 3, 4, 5].map((s) => <Star key={s} size={12} className={`star ${s <= r.rating ? 'filled' : ''}`} fill={s <= r.rating ? 'currentColor' : 'none'} />)}
                                             </div>
                                         </td>
                                         <td style={{ maxWidth: 250, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.comment}</td>
@@ -63,7 +63,7 @@ export default function AdminReviews() {
                                         <td>
                                             <div className="flex gap-sm">
                                                 {!r.isApproved && <button className="btn btn-ghost btn-sm" onClick={() => approve(r.id)}><Check size={14} /> Approve</button>}
-                                                <button className="btn btn-ghost btn-sm" onClick={() => remove(r.id)}><Trash2 size={14} color="var(--danger)" /></button>
+                                                <button aria-label={`Delete review by ${r.userName}`} className="btn btn-ghost btn-sm" onClick={() => remove(r.id)}><Trash2 size={14} color="var(--danger)" /></button>
                                             </div>
                                         </td>
                                     </tr>

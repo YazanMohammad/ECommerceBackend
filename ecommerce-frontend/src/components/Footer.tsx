@@ -7,7 +7,7 @@ export default function Footer() {
                 <div className="footer-grid">
                     <div className="footer-brand">
                         <Link to="/" className="navbar-logo">ShopVault</Link>
-                        <p>Your premium destination for quality products. We bring you the finest selection with unbeatable prices and exceptional service.</p>
+                        <p>Explore the collection. Manage your orders. Make it yours.</p>
                     </div>
                     <div className="footer-col">
                         <h4>Shop</h4>
@@ -22,13 +22,7 @@ export default function Footer() {
                         <Link to="/account/orders">My Orders</Link>
                         <Link to="/account/addresses">Addresses</Link>
                     </div>
-                    <div className="footer-col">
-                        <h4>Support</h4>
-                        <a href="#">Contact Us</a>
-                        <a href="#">FAQ</a>
-                        <a href="#">Shipping Info</a>
-                        <a href="#">Returns</a>
-                    </div>
+
                 </div>
                 <div className="footer-bottom">
                     <p>© {new Date().getFullYear()} ShopVault. All rights reserved.</p>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
+import Modal from '../../components/Modal';
 import toast from 'react-hot-toast';
 import { bannersApi } from '../../api/banners';
 import type { BannerDto, CreateBannerDto } from '../../types';
@@ -49,22 +50,21 @@ export default function AdminBanners() {
             </div>
 
             {showForm && (
-                <div className="modal-overlay" onClick={() => setShowForm(false)}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <Modal title={editing ? 'Edit Banner' : 'New Banner'} onClose={() => setShowForm(false)}>
                         <h2>{editing ? 'Edit Banner' : 'New Banner'}</h2>
                         <form onSubmit={handleSubmit}>
-                            <div className="form-group mb-md"><label className="form-label">Title</label><input className="form-input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Subtitle</label><input className="form-input" value={form.subtitle ?? ''} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Image URL</label><input className="form-input" required value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Link URL</label><input className="form-input" value={form.linkUrl ?? ''} onChange={(e) => setForm({ ...form, linkUrl: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminbanners-title">Title</label><input id="adminbanners-title" className="form-input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminbanners-subtitle">Subtitle</label><input id="adminbanners-subtitle" className="form-input" value={form.subtitle ?? ''} onChange={(e) => setForm({ ...form, subtitle: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminbanners-image-url">Image URL</label><input id="adminbanners-image-url" className="form-input" required value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminbanners-link-url">Link URL</label><input id="adminbanners-link-url" className="form-input" value={form.linkUrl ?? ''} onChange={(e) => setForm({ ...form, linkUrl: e.target.value })} /></div>
                             <div className="form-row mb-md">
                                 <div className="form-group">
-                                    <label className="form-label">Position</label>
-                                    <select className="form-input" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })}>
+                                    <label className="form-label" htmlFor="adminbanners-position">Position</label>
+                                    <select id="adminbanners-position" className="form-input" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })}>
                                         <option value="hero">Hero</option><option value="sidebar">Sidebar</option><option value="banner">Banner</option>
                                     </select>
                                 </div>
-                                <div className="form-group"><label className="form-label">Display Order</label><input className="form-input" type="number" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: parseInt(e.target.value) })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminbanners-display-order">Display Order</label><input id="adminbanners-display-order" className="form-input" type="number" value={form.displayOrder} onChange={(e) => setForm({ ...form, displayOrder: parseInt(e.target.value) })} /></div>
                             </div>
                             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--font-sm)' }}>
                                 <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active
@@ -74,12 +74,11 @@ export default function AdminBanners() {
                                 <button type="submit" className="btn btn-primary">{editing ? 'Update' : 'Create'}</button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </Modal>
             )}
 
             {loading ? <div className="loading-page"><div className="spinner" /></div> : (
-                <div className="table-container">
+                <div className="table-container" tabIndex={0} role="region" aria-label="Banners table">
                     <table>
                         <thead><tr><th>Title</th><th>Position</th><th>Order</th><th>Status</th><th></th></tr></thead>
                         <tbody>
@@ -91,8 +90,8 @@ export default function AdminBanners() {
                                     <td><span className={`badge ${b.isActive ? 'badge-success' : 'badge-neutral'}`}>{b.isActive ? 'Active' : 'Inactive'}</span></td>
                                     <td>
                                         <div className="flex gap-sm">
-                                            <button className="btn btn-ghost btn-sm" onClick={() => openEdit(b)}><Pencil size={14} /></button>
-                                            <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(b.id)}><Trash2 size={14} color="var(--danger)" /></button>
+                                            <button aria-label={`Edit ${b.title}`} className="btn btn-ghost btn-sm" onClick={() => openEdit(b)}><Pencil size={14} /></button>
+                                            <button aria-label={`Delete ${b.title}`} className="btn btn-ghost btn-sm" onClick={() => handleDelete(b.id)}><Trash2 size={14} color="var(--danger)" /></button>
                                         </div>
                                     </td>
                                 </tr>

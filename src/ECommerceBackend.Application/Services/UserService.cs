@@ -10,10 +10,12 @@ namespace ECommerceBackend.Application.Services;
 public class UserService : IUserService
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly RoleManager<IdentityRole> _roleManager;
 
-    public UserService(UserManager<ApplicationUser> userManager)
+    public UserService(UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
     {
         _userManager = userManager;
+        _roleManager = roleManager;
     }
 
     public async Task<PagedResult<UserDto>> GetUsersAsync(QueryParameters parameters)
@@ -84,7 +86,16 @@ public class UserService : IUserService
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
         user.IsActive = dto.IsActive;
-        await _userManager.UpdateAsync(user);
+        if (!dto.IsActive)
+        {
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            EnsureSucceeded(await _userManager.UpdateSecurityStampAsync(user));
+        }
+        else
+        {
+            EnsureSucceeded(await _userManager.UpdateAsync(user));
+        }
     }
 
     public async Task UpdateUserRoleAsync(string id, UpdateUserRoleDto dto)
@@ -92,8 +103,22 @@ public class UserService : IUserService
         var user = await _userManager.FindByIdAsync(id)
             ?? throw new NotFoundException(nameof(ApplicationUser), id);
 
+        var role = new[] { "Admin", "Customer" }.FirstOrDefault(knownRole =>
+            string.Equals(knownRole, dto.Role, StringComparison.OrdinalIgnoreCase));
+        if (role == null || !await _roleManager.RoleExistsAsync(role))
+            throw new ArgumentException("A known, existing role is required.", nameof(dto));
+
         var currentRoles = await _userManager.GetRolesAsync(user);
-        await _userManager.RemoveFromRolesAsync(user, currentRoles);
-        await _userManager.AddToRoleAsync(user, dto.Role);
+        EnsureSucceeded(await _userManager.RemoveFromRolesAsync(user, currentRoles));
+        EnsureSucceeded(await _userManager.AddToRoleAsync(user, role));
+        user.RefreshToken = null;
+        user.RefreshTokenExpiryTime = null;
+        EnsureSucceeded(await _userManager.UpdateSecurityStampAsync(user));
+    }
+
+    private static void EnsureSucceeded(IdentityResult result)
+    {
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Unable to update user security settings.");
     }
 }

@@ -28,15 +28,15 @@ export default function Login() {
             <div className="auth-card card-glass">
                 <h1>Welcome Back</h1>
                 <p>Sign in to your account</p>
-                {error && <div className="badge badge-danger w-full" style={{ justifyContent: 'center', padding: '10px', marginBottom: 16 }}>{error}</div>}
+                {error && <div role="alert" className="badge badge-danger w-full" style={{ justifyContent: 'center', padding: '10px', marginBottom: 16 }}>{error}</div>}
                 <form onSubmit={handleSubmit}>
                     <div className="form-group">
-                        <label className="form-label">Email</label>
-                        <input className="form-input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" />
+                        <label className="form-label" htmlFor="login-email">Email</label>
+                        <input id="login-email" autoComplete="email" className="form-input" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" />
                     </div>
                     <div className="form-group">
-                        <label className="form-label">Password</label>
-                        <input className="form-input" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
+                        <label className="form-label" htmlFor="login-password">Password</label>
+                        <input id="login-password" autoComplete="current-password" className="form-input" type="password" required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••••" />
                     </div>
                     <button className="btn btn-primary btn-lg w-full" type="submit" disabled={loading}>
                         {loading ? 'Signing in...' : 'Sign In'}

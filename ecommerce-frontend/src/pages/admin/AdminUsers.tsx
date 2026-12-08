@@ -35,7 +35,7 @@ export default function AdminUsers() {
             <div className="admin-header"><h1>Users</h1></div>
             {loading ? <div className="loading-page"><div className="spinner" /></div> : (
                 <>
-                    <div className="table-container">
+                    <div className="table-container" tabIndex={0} role="region" aria-label="Users table">
                         <table>
                             <thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th><th>Joined</th><th></th></tr></thead>
                             <tbody>

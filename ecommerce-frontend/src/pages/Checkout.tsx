@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, CreditCard } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Plus, Banknote } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { addressesApi } from '../api/addresses';
 import { ordersApi } from '../api/orders';
 import { couponsApi } from '../api/coupons';
 import { useCart } from '../context/CartContext';
-import type { AddressDto, CreateAddressDto, PaymentMethod } from '../types';
+import type { AddressDto, CreateAddressDto } from '../types';
+import { PaymentMethod } from '../types';
 
 export default function Checkout() {
     const navigate = useNavigate();
-    const { cart, clearCart } = useCart();
+    const { cart, clearCart, isLoading } = useCart();
     const [addresses, setAddresses] = useState<AddressDto[]>([]);
     const [selectedAddress, setSelectedAddress] = useState<number | null>(null);
-    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(0);
+
     const [couponCode, setCouponCode] = useState('');
     const [discount, setDiscount] = useState(0);
     const [notes, setNotes] = useState('');
@@ -64,23 +65,22 @@ export default function Checkout() {
         try {
             const res = await ordersApi.create({
                 shippingAddressId: selectedAddress,
-                paymentMethod,
+                paymentMethod: PaymentMethod.CashOnDelivery,
                 couponCode: couponCode || undefined,
                 notes: notes || undefined,
             });
             if (res.success) {
                 await clearCart();
-                toast.success('Order placed successfully!');
+                toast.success('Demo order recorded. No online payment collected.');
                 navigate('/account/orders');
             }
         } catch { toast.error('Failed to place order'); }
         finally { setPlacing(false); }
     };
 
-    if (!cart || cart.items.length === 0) {
-        navigate('/cart');
-        return null;
-    }
+    if (isLoading) return <div className="loading-page" role="status" aria-label="Loading checkout"><div className="spinner" /></div>;
+    if (!cart) return <div className="container page empty-state"><h1>Checkout</h1><p>Your cart is not available yet.</p><Link to="/cart" className="btn btn-secondary mt-lg">Return to cart</Link></div>;
+    if (cart.items.length === 0) return <Navigate to="/cart" replace />;
 
     const total = cart.subTotal - discount;
 
@@ -95,16 +95,16 @@ export default function Checkout() {
                         <h3 style={{ fontWeight: 600, marginBottom: 16 }}>Shipping Address</h3>
                         <div className="grid grid-2" style={{ marginBottom: 16 }}>
                             {addresses.map((addr) => (
-                                <div
+                                <button type="button" aria-pressed={selectedAddress === addr.id}
                                     key={addr.id}
                                     className={`address-card ${selectedAddress === addr.id ? 'selected' : ''}`}
                                     onClick={() => setSelectedAddress(addr.id)}
                                 >
-                                    <div className="address-card-name">{addr.fullName}</div>
-                                    <div className="address-card-detail">{addr.addressLine1}</div>
-                                    <div className="address-card-detail">{addr.city}, {addr.state} {addr.postalCode}</div>
-                                    <div className="address-card-detail">{addr.phone}</div>
-                                </div>
+                                    <span className="address-card-name">{addr.fullName}</span>
+                                    <span className="address-card-detail">{addr.addressLine1}</span>
+                                    <span className="address-card-detail">{addr.city}, {addr.state} {addr.postalCode}</span>
+                                    <span className="address-card-detail">{addr.phone}</span>
+                                </button>
                             ))}
                         </div>
                         <button className="btn btn-secondary btn-sm" onClick={() => setShowNewAddress(!showNewAddress)}>
@@ -115,36 +115,36 @@ export default function Checkout() {
                             <div style={{ marginTop: 16 }}>
                                 <div className="form-row mb-md">
                                     <div className="form-group">
-                                        <label className="form-label">Full Name</label>
-                                        <input className="form-input" value={newAddress.fullName} onChange={(e) => setNewAddress({ ...newAddress, fullName: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-full-name">Full Name</label>
+                                        <input id="checkout-full-name" className="form-input" value={newAddress.fullName} onChange={(e) => setNewAddress({ ...newAddress, fullName: e.target.value })} />
                                     </div>
                                     <div className="form-group">
-                                        <label className="form-label">Phone</label>
-                                        <input className="form-input" value={newAddress.phone} onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-phone">Phone</label>
+                                        <input id="checkout-phone" className="form-input" value={newAddress.phone} onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })} />
                                     </div>
                                 </div>
                                 <div className="form-group mb-md">
-                                    <label className="form-label">Address</label>
-                                    <input className="form-input" value={newAddress.addressLine1} onChange={(e) => setNewAddress({ ...newAddress, addressLine1: e.target.value })} />
+                                    <label className="form-label" htmlFor="checkout-address">Address</label>
+                                    <input id="checkout-address" className="form-input" value={newAddress.addressLine1} onChange={(e) => setNewAddress({ ...newAddress, addressLine1: e.target.value })} />
                                 </div>
                                 <div className="form-row mb-md">
                                     <div className="form-group">
-                                        <label className="form-label">City</label>
-                                        <input className="form-input" value={newAddress.city} onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-city">City</label>
+                                        <input id="checkout-city" className="form-input" value={newAddress.city} onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })} />
                                     </div>
                                     <div className="form-group">
-                                        <label className="form-label">State</label>
-                                        <input className="form-input" value={newAddress.state} onChange={(e) => setNewAddress({ ...newAddress, state: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-state">State</label>
+                                        <input id="checkout-state" className="form-input" value={newAddress.state} onChange={(e) => setNewAddress({ ...newAddress, state: e.target.value })} />
                                     </div>
                                 </div>
                                 <div className="form-row mb-md">
                                     <div className="form-group">
-                                        <label className="form-label">Postal Code</label>
-                                        <input className="form-input" value={newAddress.postalCode} onChange={(e) => setNewAddress({ ...newAddress, postalCode: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-postal-code">Postal Code</label>
+                                        <input id="checkout-postal-code" className="form-input" value={newAddress.postalCode} onChange={(e) => setNewAddress({ ...newAddress, postalCode: e.target.value })} />
                                     </div>
                                     <div className="form-group">
-                                        <label className="form-label">Country</label>
-                                        <input className="form-input" value={newAddress.country} onChange={(e) => setNewAddress({ ...newAddress, country: e.target.value })} />
+                                        <label className="form-label" htmlFor="checkout-country">Country</label>
+                                        <input id="checkout-country" className="form-input" value={newAddress.country} onChange={(e) => setNewAddress({ ...newAddress, country: e.target.value })} />
                                     </div>
                                 </div>
                                 <button className="btn btn-primary btn-sm" onClick={saveNewAddress}>Save Address</button>
@@ -154,22 +154,21 @@ export default function Checkout() {
 
                     {/* Payment */}
                     <div className="card mb-lg">
-                        <h3 style={{ fontWeight: 600, marginBottom: 16 }}>Payment Method</h3>
-                        {([
-                            [0, 'Credit Card'], [1, 'Debit Card'], [2, 'PayPal'], [3, 'Bank Transfer'], [4, 'Cash on Delivery'],
-                        ] as [number, string][]).map(([val, label]) => (
-                            <label key={val} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', cursor: 'pointer' }}>
-                                <input type="radio" name="payment" checked={paymentMethod === val} onChange={() => setPaymentMethod(val as PaymentMethod)} />
-                                <CreditCard size={16} />
-                                <span style={{ fontSize: 'var(--font-sm)' }}>{label}</span>
-                            </label>
-                        ))}
+                        <h3 style={{ fontWeight: 600, marginBottom: 16 }}>Demo / manual checkout</h3>
+                        <p id="checkout-payment-notice" style={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', marginBottom: 16 }}>
+                            This demo records an order for manual handling. No payment is collected online; cards and PayPal are not charged.
+                        </p>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0' }}>
+                            <input type="radio" name="payment" value={PaymentMethod.CashOnDelivery} checked readOnly aria-describedby="checkout-payment-notice" />
+                            <Banknote size={16} />
+                            <span style={{ fontSize: 'var(--font-sm)' }}>Cash on Delivery (manual)</span>
+                        </label>
                     </div>
 
                     {/* Notes */}
                     <div className="card">
                         <h3 style={{ fontWeight: 600, marginBottom: 16 }}>Order Notes (Optional)</h3>
-                        <textarea className="form-input w-full" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Special instructions..." />
+                        <textarea aria-label="Order notes (optional)" className="form-input w-full" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Special instructions..." />
                     </div>
                 </div>
 
@@ -193,12 +192,12 @@ export default function Checkout() {
                         </div>
 
                         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-                            <input className="form-input" style={{ flex: 1 }} placeholder="Coupon code" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
+                            <input aria-label="Coupon code" className="form-input" style={{ flex: 1 }} placeholder="Coupon code" value={couponCode} onChange={(e) => setCouponCode(e.target.value)} />
                             <button className="btn btn-secondary btn-sm" onClick={validateCoupon}>Apply</button>
                         </div>
 
                         <button className="btn btn-primary btn-lg w-full mt-lg" onClick={placeOrder} disabled={placing}>
-                            {placing ? 'Placing Order...' : 'Place Order'}
+                            {placing ? 'Recording Demo Order...' : 'Place Demo Order'}
                         </button>
                     </div>
                 </div>

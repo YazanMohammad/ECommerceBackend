@@ -22,7 +22,7 @@ public class MappingProfiles : Profile
                     ? s.Images.First(i => i.IsPrimary).Url
                     : s.Images.FirstOrDefault() != null ? s.Images.First().Url : null))
             .ForMember(d => d.AverageRating, o => o.MapFrom(s =>
-                s.Reviews.Any() ? s.Reviews.Where(r => r.IsApproved).Average(r => r.Rating) : 0))
+                s.Reviews.Where(r => r.IsApproved).Select(r => (double?)r.Rating).Average() ?? 0))
             .ForMember(d => d.ReviewCount, o => o.MapFrom(s =>
                 s.Reviews.Count(r => r.IsApproved)));
 
@@ -33,7 +33,7 @@ public class MappingProfiles : Profile
                     ? s.Images.First(i => i.IsPrimary).Url
                     : s.Images.FirstOrDefault() != null ? s.Images.First().Url : null))
             .ForMember(d => d.AverageRating, o => o.MapFrom(s =>
-                s.Reviews.Any() ? s.Reviews.Where(r => r.IsApproved).Average(r => r.Rating) : 0))
+                s.Reviews.Where(r => r.IsApproved).Select(r => (double?)r.Rating).Average() ?? 0))
             .ForMember(d => d.ReviewCount, o => o.MapFrom(s =>
                 s.Reviews.Count(r => r.IsApproved)));
 
@@ -50,6 +50,7 @@ public class MappingProfiles : Profile
             .ForMember(d => d.ProductCount, o => o.MapFrom(s => s.Products.Count));
 
         CreateMap<Category, CategoryTreeDto>()
+            .MaxDepth(16)
             .ForMember(d => d.ParentCategoryName, o => o.MapFrom(s =>
                 s.ParentCategory != null ? s.ParentCategory.Name : null))
             .ForMember(d => d.ProductCount, o => o.MapFrom(s => s.Products.Count));

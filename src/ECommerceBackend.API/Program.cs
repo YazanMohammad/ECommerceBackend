@@ -16,7 +16,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // Controllers
-builder.Services.AddControllers();
+builder.Services.AddScoped<RequestValidationFilter>();
+builder.Services.AddControllers(options => options.Filters.AddService<RequestValidationFilter>())
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new ECommerceBackend.API.Serialization.UtcDateTimeConverter()));
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -72,8 +74,15 @@ builder.Services.AddResponseCaching();
 
 var app = builder.Build();
 
-// Seed data
-await DataSeeder.SeedAsync(app.Services);
+if (!app.Environment.IsDevelopment())
+{
+    _ = ECommerceBackend.Infrastructure.Data.PostgresConnection.FromUri(app.Configuration["DATABASE_URL"]);
+    var signingKey = app.Configuration["JwtSettings:Key"];
+    if (string.IsNullOrWhiteSpace(signingKey) || System.Text.Encoding.UTF8.GetByteCount(signingKey) < 32)
+        throw new InvalidOperationException("JwtSettings:Key must be configured server-side with at least 32 bytes.");
+}
+
+// Database migrations and seeding are explicit maintenance operations, never startup work.
 
 // Middleware pipeline
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -93,7 +102,11 @@ app.UseResponseCaching();
 app.UseAntiforgery();
 
 app.MapControllers();
-app.MapRazorComponents<ECommerceBackend.API.Components.App>()
-    .AddInteractiveServerRenderMode();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+if (app.Environment.IsDevelopment())
+{
+    app.MapRazorComponents<ECommerceBackend.API.Components.App>()
+        .AddInteractiveServerRenderMode();
+}
 
 app.Run();

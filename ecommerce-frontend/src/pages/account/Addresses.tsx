@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
+import Modal from '../../components/Modal';
 import toast from 'react-hot-toast';
 import { addressesApi } from '../../api/addresses';
 import type { AddressDto, CreateAddressDto } from '../../types';
@@ -58,23 +59,22 @@ export default function Addresses() {
             </div>
 
             {showForm && (
-                <div className="modal-overlay" onClick={() => setShowForm(false)}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                <Modal title={editing ? 'Edit Address' : 'New Address'} onClose={() => setShowForm(false)}>
                         <h2>{editing ? 'Edit Address' : 'New Address'}</h2>
                         <form onSubmit={handleSubmit}>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">Full Name</label><input className="form-input" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">Phone</label><input className="form-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-full-name">Full Name</label><input id="addresses-full-name" className="form-input" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-phone">Phone</label><input id="addresses-phone" className="form-input" required value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
                             </div>
-                            <div className="form-group mb-md"><label className="form-label">Address Line 1</label><input className="form-input" required value={form.addressLine1} onChange={(e) => setForm({ ...form, addressLine1: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Address Line 2</label><input className="form-input" value={form.addressLine2 ?? ''} onChange={(e) => setForm({ ...form, addressLine2: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="addresses-address-line-1">Address Line 1</label><input id="addresses-address-line-1" className="form-input" required value={form.addressLine1} onChange={(e) => setForm({ ...form, addressLine1: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="addresses-address-line-2">Address Line 2</label><input id="addresses-address-line-2" className="form-input" value={form.addressLine2 ?? ''} onChange={(e) => setForm({ ...form, addressLine2: e.target.value })} /></div>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">City</label><input className="form-input" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">State</label><input className="form-input" required value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-city">City</label><input id="addresses-city" className="form-input" required value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-state">State</label><input id="addresses-state" className="form-input" required value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} /></div>
                             </div>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">Postal Code</label><input className="form-input" required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">Country</label><input className="form-input" required value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-postal-code">Postal Code</label><input id="addresses-postal-code" className="form-input" required value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="addresses-country">Country</label><input id="addresses-country" className="form-input" required value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} /></div>
                             </div>
                             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--font-sm)' }}>
                                 <input type="checkbox" checked={form.isDefault} onChange={(e) => setForm({ ...form, isDefault: e.target.checked })} /> Default address
@@ -84,8 +84,7 @@ export default function Addresses() {
                                 <button type="submit" className="btn btn-primary">{editing ? 'Update' : 'Create'}</button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </Modal>
             )}
 
             {addresses.length === 0 ? (
@@ -99,8 +98,8 @@ export default function Addresses() {
                                     {a.fullName} {a.isDefault && <span className="badge badge-info">Default</span>}
                                 </h3>
                                 <div className="flex gap-sm">
-                                    <button className="btn btn-ghost btn-sm" onClick={() => openEdit(a)}><Pencil size={14} /></button>
-                                    <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(a.id)}><Trash2 size={14} color="var(--danger)" /></button>
+                                    <button aria-label={`Edit address for ${a.fullName}`} className="btn btn-ghost btn-sm" onClick={() => openEdit(a)}><Pencil size={14} /></button>
+                                    <button aria-label={`Delete address for ${a.fullName}`} className="btn btn-ghost btn-sm" onClick={() => handleDelete(a.id)}><Trash2 size={14} color="var(--danger)" /></button>
                                 </div>
                             </div>
                             <p style={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>

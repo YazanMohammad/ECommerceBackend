@@ -18,7 +18,7 @@ export default function Navbar() {
     };
 
     return (
-        <nav className="navbar">
+        <nav className="navbar" aria-label="Store navigation">
             <div className="container navbar-inner">
                 <Link to="/" className="navbar-logo">ShopVault</Link>
 
@@ -29,17 +29,18 @@ export default function Navbar() {
                 </div>
 
                 <div className="navbar-actions">
-                    <form onSubmit={handleSearch} className="search-input" style={{ width: 220 }}>
+                    <form onSubmit={handleSearch} className="search-input navbar-search" role="search">
                         <Search size={16} />
                         <input
-                            type="text"
+                            type="search"
+                            aria-label="Search products"
                             placeholder="Search products..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </form>
 
-                    <Link to="/cart" className="btn btn-ghost cart-badge">
+                    <Link to="/cart" className="btn btn-ghost cart-badge" aria-label={`Cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`}>
                         <ShoppingCart size={20} />
                         {itemCount > 0 && <span className="count">{itemCount}</span>}
                     </Link>

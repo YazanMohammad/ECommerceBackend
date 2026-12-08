@@ -11,7 +11,7 @@ export default function ProductCard({ product }: { product: ProductDto }) {
         <Link to={`/products/${product.slug}`} className="product-card">
             <div className="product-card-image">
                 {product.primaryImageUrl ? (
-                    <img src={product.primaryImageUrl} alt={product.name} />
+                    <img src={product.primaryImageUrl} alt={product.name} loading="lazy" decoding="async" />
                 ) : (
                     <div className="placeholder-image" style={{ width: '100%', height: '100%' }}>
                         <Package size={48} />
@@ -38,7 +38,7 @@ export default function ProductCard({ product }: { product: ProductDto }) {
                     )}
                 </div>
                 <div className="product-card-rating">
-                    <Star size={12} fill={product.averageRating > 0 ? '#fbbf24' : 'none'} color="#fbbf24" />
+                    <Star size={12} fill={product.averageRating > 0 ? 'currentColor' : 'none'} />
                     <span>{product.averageRating.toFixed(1)}</span>
                     <span>({product.reviewCount})</span>
                 </div>

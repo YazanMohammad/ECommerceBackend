@@ -70,7 +70,7 @@ export interface ProductDto {
     reviewCount: number;
     createdAt: string;
     sku: string;
-    orderDate?: string;
+
 }
 
 export interface ProductDetailDto extends ProductDto {
@@ -240,7 +240,7 @@ export enum PaymentStatus {
 export interface OrderDto {
     id: number;
     orderNumber: string;
-    orderDate: string;
+
     status: OrderStatus;
     totalAmount: number;
     itemCount: number;
@@ -275,8 +275,7 @@ export interface OrderItemDto {
 }
 
 export interface PaymentDto {
-    paymentMethod: PaymentMethod;
-    method?: PaymentMethod;
+    method: PaymentMethod;
     status: PaymentStatus;
     amount: number;
     transactionId?: string;
@@ -356,7 +355,7 @@ export interface CouponDto {
     discountValue: number;
     minimumOrderAmount?: number;
     maximumDiscountAmount?: number;
-    maximumDiscount?: number;
+
     startDate: string;
     endDate: string;
     usageLimit?: number;
@@ -371,7 +370,7 @@ export interface CreateCouponDto {
     discountValue: number;
     minimumOrderAmount?: number;
     maximumDiscountAmount?: number;
-    maximumDiscount?: number;
+
     startDate: string;
     endDate: string;
     usageLimit?: number;
@@ -451,10 +450,8 @@ export interface DashboardStatsDto {
 }
 
 export interface RevenueChartDto {
-    period: string;
-    revenue: number;
-    labels?: string[];
-    values?: number[];
+    labels: string[];
+    values: number[];
 }
 
 export interface TopProductDto {
@@ -464,22 +461,16 @@ export interface TopProductDto {
     totalRevenue: number;
 }
 
-export interface OrdersByStatusDto {
-    status: number;
-    count: number;
-}
-
 export interface OrderStatusCountDto {
     status: string;
     count: number;
 }
 
 export interface RecentOrderDto {
-    id: number;
     orderNumber: string;
     customerName: string;
     totalAmount: number;
-    status: number;
+    status: string;
     createdAt: string;
 }
 

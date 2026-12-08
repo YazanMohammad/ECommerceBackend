@@ -75,10 +75,23 @@ public class OrderService : IOrderService
         return order == null ? null : _mapper.Map<OrderDetailDto>(order);
     }
 
-    public async Task<OrderDto> CreateOrderAsync(CreateOrderDto dto, string userId)
+    public Task<OrderDto> CreateOrderAsync(CreateOrderDto dto, string userId) =>
+        _unitOfWork.ExecuteSerializableAsync(() => CreateOrderCoreAsync(dto, userId));
+
+    private async Task<OrderDto> CreateOrderCoreAsync(CreateOrderDto dto, string userId)
     {
+        if (dto.PaymentMethod != PaymentMethod.CashOnDelivery)
+            throw new BadRequestException("No payment provider is configured. Checkout supports manual/demo cash on delivery only.");
+
+        if (!await _unitOfWork.Repository<Address>().Query()
+            .AnyAsync(a => a.Id == dto.ShippingAddressId && a.UserId == userId))
+            throw new BadRequestException("Shipping address must belong to the current user.");
+
+        if (dto.BillingAddressId.HasValue && !await _unitOfWork.Repository<Address>().Query()
+            .AnyAsync(a => a.Id == dto.BillingAddressId.Value && a.UserId == userId))
+            throw new BadRequestException("Billing address must belong to the current user.");
+
         var cart = await _unitOfWork.Repository<Cart>().Query()
-            .Include(c => c.Items).ThenInclude(ci => ci.Product)
             .Include(c => c.Items).ThenInclude(ci => ci.ProductVariant)
             .FirstOrDefaultAsync(c => c.UserId == userId)
             ?? throw new BadRequestException("Cart is empty.");
@@ -86,11 +99,37 @@ public class OrderService : IOrderService
         if (!cart.Items.Any())
             throw new BadRequestException("Cart is empty.");
 
-        // Validate stock
+        // Load products separately: a required-navigation join can hide orphaned cart lines.
+        var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToArray();
+        var products = await _unitOfWork.Repository<Product>().Query()
+            .Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+
+        // Validate every stored line before changing inventory or creating an order.
         foreach (var item in cart.Items)
         {
-            if (item.Product.StockQuantity < item.Quantity)
-                throw new BadRequestException($"Insufficient stock for {item.Product.Name}.");
+            if (!products.TryGetValue(item.ProductId, out var product))
+                throw new BadRequestException("Product is unavailable.");
+            CartService.ValidateProduct(product);
+            CartService.ValidateVariant(product, item.ProductVariantId, item.ProductVariant);
+            CartService.ValidatePrice(product, item.ProductVariant);
+            if (item.Quantity <= 0)
+                throw new BadRequestException("Quantity must be greater than zero.");
+        }
+        if (cart.Items.Sum(i => (long)i.Quantity) > int.MaxValue)
+            throw new BadRequestException("Requested quantity is too large.");
+
+        foreach (var group in cart.Items.GroupBy(i => i.ProductId))
+        {
+            var product = group.First().Product;
+            if (product.TrackInventory && group.Sum(i => (long)i.Quantity) > product.StockQuantity)
+                throw new BadRequestException($"Insufficient stock for {product.Name}.");
+        }
+
+        foreach (var group in cart.Items.Where(i => i.ProductVariantId.HasValue).GroupBy(i => i.ProductVariantId))
+        {
+            var variant = group.First().ProductVariant!;
+            if (group.Sum(i => (long)i.Quantity) > variant.StockQuantity)
+                throw new BadRequestException($"Insufficient stock for variant {variant.Name}.");
         }
 
         // Calculate totals
@@ -178,7 +217,10 @@ public class OrderService : IOrderService
             });
 
             // Reduce stock
-            cartItem.Product.StockQuantity -= cartItem.Quantity;
+            if (cartItem.Product.TrackInventory)
+                cartItem.Product.StockQuantity -= cartItem.Quantity;
+            if (cartItem.ProductVariant != null)
+                cartItem.ProductVariant.StockQuantity -= cartItem.Quantity;
         }
 
         // Update coupon usage

@@ -78,13 +78,13 @@ export default function ProductDetail() {
                     {images.length > 1 && (
                         <div className="product-gallery-thumbs">
                             {images.map((img, i) => (
-                                <img
+                                <button type="button"
                                     key={img.id}
-                                    src={img.url}
-                                    alt={img.altText || ''}
+                                    aria-label={`View image ${i + 1}`}
+                                    aria-pressed={i === selectedImage}
                                     className={i === selectedImage ? 'active' : ''}
                                     onClick={() => setSelectedImage(i)}
-                                />
+                                ><img src={img.url} alt={img.altText || ''} /></button>
                             ))}
                         </div>
                     )}
@@ -99,7 +99,7 @@ export default function ProductDetail() {
                         <div className="stars">
                             {[1, 2, 3, 4, 5].map((s) => (
                                 <Star key={s} size={16} className={`star ${s <= Math.round(product.averageRating) ? 'filled' : ''}`}
-                                    fill={s <= Math.round(product.averageRating) ? '#fbbf24' : 'none'} color="#fbbf24" />
+                                    fill={s <= Math.round(product.averageRating) ? 'currentColor' : 'none'} />
                             ))}
                         </div>
                         <span style={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>
@@ -144,9 +144,9 @@ export default function ProductDetail() {
                     {/* Quantity & Add to cart */}
                     <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 24 }}>
                         <div className="quantity-selector">
-                            <button onClick={() => setQuantity(Math.max(1, quantity - 1))}>−</button>
+                            <button aria-label="Decrease quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))}>−</button>
                             <span>{quantity}</span>
-                            <button onClick={() => setQuantity(quantity + 1)}>+</button>
+                            <button aria-label="Increase quantity" onClick={() => setQuantity(quantity + 1)}>+</button>
                         </div>
                         <button className="btn btn-primary btn-lg w-full" onClick={handleAddToCart} disabled={adding}>
                             <ShoppingCart size={18} /> {adding ? 'Adding...' : 'Add to Cart'}
@@ -183,7 +183,7 @@ export default function ProductDetail() {
                                         <div className="stars" style={{ marginTop: 4 }}>
                                             {[1, 2, 3, 4, 5].map((s) => (
                                                 <Star key={s} size={12} className={`star ${s <= r.rating ? 'filled' : ''}`}
-                                                    fill={s <= r.rating ? '#fbbf24' : 'none'} color="#fbbf24" />
+                                                    fill={s <= r.rating ? 'currentColor' : 'none'} />
                                             ))}
                                         </div>
                                     </div>

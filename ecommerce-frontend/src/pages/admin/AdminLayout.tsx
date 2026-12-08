@@ -17,12 +17,13 @@ export default function AdminLayout() {
     const navigate = useNavigate();
     return (
         <div className="admin-layout">
+            <a href="#admin-content" className="skip-link">Skip to content</a>
             <aside className="admin-sidebar">
                 <div className="admin-sidebar-brand">
                     <span className="navbar-logo" style={{ fontSize: 'var(--font-lg)' }}>ShopVault</span>
                     <span style={{ display: 'block', fontSize: 'var(--font-xs)', color: 'var(--text-muted)', marginTop: 4 }}>Admin Dashboard</span>
                 </div>
-                <nav className="admin-sidebar-nav">
+                <nav className="admin-sidebar-nav" aria-label="Admin navigation">
                     {links.map((l) => (
                         <NavLink
                             key={l.to} to={l.to} end={l.end}
@@ -38,7 +39,7 @@ export default function AdminLayout() {
                     </button>
                 </div>
             </aside>
-            <main className="admin-content">
+            <main id="admin-content" className="admin-content" tabIndex={-1}>
                 <Outlet />
             </main>
         </div>

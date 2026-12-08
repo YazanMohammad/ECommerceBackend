@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2, Package } from 'lucide-react';
+import Modal from '../../components/Modal';
 import toast from 'react-hot-toast';
 import { productsApi } from '../../api/products';
 import { categoriesApi } from '../../api/categories';
@@ -74,32 +75,31 @@ export default function AdminProducts() {
             </div>
 
             <div style={{ marginBottom: 16 }}>
-                <input className="form-input" style={{ maxWidth: 300 }} placeholder="Search products..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+                <input aria-label="Search products" type="search" className="form-input" style={{ maxWidth: 300 }} placeholder="Search products..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
             </div>
 
             {showForm && (
-                <div className="modal-overlay" onClick={() => setShowForm(false)}>
-                    <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640 }}>
+                <Modal title={editing ? 'Edit Product' : 'New Product'} onClose={() => setShowForm(false)} style={{ maxWidth: 640 }}>
                         <h2>{editing ? 'Edit Product' : 'New Product'}</h2>
                         <form onSubmit={handleSubmit}>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">Name</label><input className="form-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">Slug</label><input className="form-input" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-name">Name</label><input id="adminproducts-name" className="form-input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-slug">Slug</label><input id="adminproducts-slug" className="form-input" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} /></div>
                             </div>
-                            <div className="form-group mb-md"><label className="form-label">Short Description</label><input className="form-input" value={form.shortDescription ?? ''} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} /></div>
-                            <div className="form-group mb-md"><label className="form-label">Description</label><textarea className="form-input w-full" rows={3} value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminproducts-short-description">Short Description</label><input id="adminproducts-short-description" className="form-input" value={form.shortDescription ?? ''} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} /></div>
+                            <div className="form-group mb-md"><label className="form-label" htmlFor="adminproducts-description">Description</label><textarea id="adminproducts-description" className="form-input w-full" rows={3} value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">Price</label><input className="form-input" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) })} /></div>
-                                <div className="form-group"><label className="form-label">Compare Price</label><input className="form-input" type="number" step="0.01" value={form.compareAtPrice ?? ''} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value ? parseFloat(e.target.value) : undefined })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-price">Price</label><input id="adminproducts-price" className="form-input" type="number" step="0.01" required value={form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-compare-price">Compare Price</label><input id="adminproducts-compare-price" className="form-input" type="number" step="0.01" value={form.compareAtPrice ?? ''} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value ? parseFloat(e.target.value) : undefined })} /></div>
                             </div>
                             <div className="form-row mb-md">
-                                <div className="form-group"><label className="form-label">SKU</label><input className="form-input" required value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></div>
-                                <div className="form-group"><label className="form-label">Stock</label><input className="form-input" type="number" required value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: parseInt(e.target.value) })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-sku">SKU</label><input id="adminproducts-sku" className="form-input" required value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></div>
+                                <div className="form-group"><label className="form-label" htmlFor="adminproducts-stock">Stock</label><input id="adminproducts-stock" className="form-input" type="number" required value={form.stockQuantity} onChange={(e) => setForm({ ...form, stockQuantity: parseInt(e.target.value) })} /></div>
                             </div>
                             <div className="form-row mb-md">
                                 <div className="form-group">
-                                    <label className="form-label">Category</label>
-                                    <select className="form-input" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: parseInt(e.target.value) })}>
+                                    <label className="form-label" htmlFor="adminproducts-category">Category</label>
+                                    <select id="adminproducts-category" className="form-input" value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: parseInt(e.target.value) })}>
                                         <option value={0}>Select...</option>
                                         {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                                     </select>
@@ -118,13 +118,12 @@ export default function AdminProducts() {
                                 <button type="submit" className="btn btn-primary">{editing ? 'Update' : 'Create'}</button>
                             </div>
                         </form>
-                    </div>
-                </div>
+                </Modal>
             )}
 
             {loading ? <div className="loading-page"><div className="spinner" /></div> : (
                 <>
-                    <div className="table-container">
+                    <div className="table-container" tabIndex={0} role="region" aria-label="Products table">
                         <table>
                             <thead><tr><th></th><th>Name</th><th>SKU</th><th>Price</th><th>Stock</th><th>Category</th><th>Status</th><th></th></tr></thead>
                             <tbody>
@@ -144,8 +143,8 @@ export default function AdminProducts() {
                                         </td>
                                         <td>
                                             <div className="flex gap-sm">
-                                                <button className="btn btn-ghost btn-sm" onClick={() => openEdit(p)}><Pencil size={14} /></button>
-                                                <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(p.id)}><Trash2 size={14} color="var(--danger)" /></button>
+                                                <button aria-label={`Edit ${p.name}`} className="btn btn-ghost btn-sm" onClick={() => openEdit(p)}><Pencil size={14} /></button>
+                                                <button aria-label={`Delete ${p.name}`} className="btn btn-ghost btn-sm" onClick={() => handleDelete(p.id)}><Trash2 size={14} color="var(--danger)" /></button>
                                             </div>
                                         </td>
                                     </tr>

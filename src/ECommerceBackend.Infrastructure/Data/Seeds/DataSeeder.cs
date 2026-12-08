@@ -3,6 +3,7 @@ using ECommerceBackend.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 
 namespace ECommerceBackend.Infrastructure.Data.Seeds;
 
@@ -10,20 +11,52 @@ public static class DataSeeder
 {
     public static async Task SeedAsync(IServiceProvider serviceProvider)
     {
+        var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+        var adminEmail = configuration["BootstrapAdmin:Email"];
+        var adminPassword = configuration["BootstrapAdmin:Password"];
+        if (string.IsNullOrWhiteSpace(adminEmail)
+            || !System.Net.Mail.MailAddress.TryCreate(adminEmail, out var address)
+            || !string.Equals(address.Address, adminEmail, StringComparison.Ordinal))
+            throw new InvalidOperationException("BootstrapAdmin:Email must be configured explicitly as a valid email address before seeding.");
+        if (string.IsNullOrWhiteSpace(adminPassword) || adminPassword.Length < 12)
+            throw new InvalidOperationException("BootstrapAdmin:Password must be configured explicitly with at least 12 characters before seeding.");
+
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
 
-        await context.Database.MigrateAsync();
+        // Check the configured Identity password policy on an unsaved candidate, before database access.
+        var candidate = new ApplicationUser { UserName = adminEmail, Email = adminEmail };
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            var result = await validator.ValidateAsync(userManager, candidate, adminPassword);
+            if (!result.Succeeded)
+                throw new InvalidOperationException("BootstrapAdmin:Password does not satisfy the configured Identity password policy.");
+        }
+
+        // Apply schema through an explicit maintenance command before calling the data seeder.
+        // Identity's EF stores and catalog operations resolve this same scoped context.
+        // InMemory fixtures cannot transact; production relational providers must transact.
+        await using var transaction = context.Database.IsRelational()
+            ? await context.Database.BeginTransactionAsync()
+            : null;
+
+        // Resolve collisions before writing roles or catalog data; never promote an existing account.
+        var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
+        if (existingAdmin != null && !await userManager.IsInRoleAsync(existingAdmin, "Admin"))
+            throw new InvalidOperationException("Bootstrap administrator conflicts with an existing non-administrator account.");
 
         await SeedRolesAsync(roleManager);
-        await SeedAdminUserAsync(userManager);
+        if (existingAdmin == null)
+            await SeedAdminUserAsync(userManager, adminEmail, adminPassword);
         await SeedSiteSettingsAsync(context);
         await SeedCategoriesAsync(context);
         await SeedProductsAsync(context);
         await SeedBannersAsync(context);
         await SeedCouponsAsync(context);
+        if (transaction != null)
+            await transaction.CommitAsync();
     }
 
     private static async Task SeedRolesAsync(RoleManager<IdentityRole> roleManager)
@@ -32,33 +65,36 @@ public static class DataSeeder
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
-                await roleManager.CreateAsync(new IdentityRole(role));
+            {
+                var result = await roleManager.CreateAsync(new IdentityRole(role));
+                if (!result.Succeeded)
+                    throw new InvalidOperationException("Bootstrap role creation failed.");
+            }
         }
     }
 
-    private static async Task SeedAdminUserAsync(UserManager<ApplicationUser> userManager)
+    private static async Task SeedAdminUserAsync(UserManager<ApplicationUser> userManager, string email, string password)
     {
-        if (await userManager.FindByEmailAsync("admin@store.com") != null) return;
-
         var admin = new ApplicationUser
         {
-            UserName = "admin@store.com",
-            Email = "admin@store.com",
+            UserName = email,
+            Email = email,
             FirstName = "Admin",
             LastName = "User",
             EmailConfirmed = true,
             IsActive = true
         };
 
-        var result = await userManager.CreateAsync(admin, "Admin@123");
-        if (result.Succeeded)
-            await userManager.AddToRoleAsync(admin, "Admin");
+        var result = await userManager.CreateAsync(admin, password);
+        if (!result.Succeeded)
+            throw new InvalidOperationException("Bootstrap administrator creation failed.");
+        var roleResult = await userManager.AddToRoleAsync(admin, "Admin");
+        if (!roleResult.Succeeded)
+            throw new InvalidOperationException("Bootstrap administrator role assignment failed.");
     }
 
     private static async Task SeedSiteSettingsAsync(ApplicationDbContext context)
     {
-        if (await context.SiteSettings.AnyAsync()) return;
-
         var settings = new List<SiteSetting>
         {
             new() { Key = "StoreName", Value = "My E-Commerce Store", DisplayName = "Store Name", Group = "General", ValueType = "string", IsPublic = true },
@@ -75,14 +111,13 @@ public static class DataSeeder
             new() { Key = "StoreDescription", Value = "Your one-stop shop for everything you need.", DisplayName = "Store Description", Group = "General", ValueType = "string", IsPublic = true },
         };
 
-        context.SiteSettings.AddRange(settings);
+        var existingKeys = (await context.SiteSettings.Select(s => s.Key).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        context.SiteSettings.AddRange(settings.Where(s => !existingKeys.Contains(s.Key)));
         await context.SaveChangesAsync();
     }
 
     private static async Task SeedCategoriesAsync(ApplicationDbContext context)
     {
-        if (await context.Categories.AnyAsync()) return;
-
         var categories = new List<Category>
         {
             new() { Name = "Electronics", Slug = "electronics", Description = "Electronic devices and gadgets", DisplayOrder = 1, IsActive = true },
@@ -93,7 +128,8 @@ public static class DataSeeder
             new() { Name = "Beauty", Slug = "beauty", Description = "Beauty and personal care products", DisplayOrder = 6, IsActive = true },
         };
 
-        context.Categories.AddRange(categories);
+        var existingSlugs = (await context.Categories.Select(c => c.Slug).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        context.Categories.AddRange(categories.Where(c => !existingSlugs.Contains(c.Slug)));
         await context.SaveChangesAsync();
 
         // Add subcategories
@@ -109,14 +145,12 @@ public static class DataSeeder
             new() { Name = "Women's Clothing", Slug = "womens-clothing", ParentCategoryId = clothing.Id, DisplayOrder = 2, IsActive = true },
         };
 
-        context.Categories.AddRange(subCategories);
+        context.Categories.AddRange(subCategories.Where(c => !existingSlugs.Contains(c.Slug)));
         await context.SaveChangesAsync();
     }
 
     private static async Task SeedProductsAsync(ApplicationDbContext context)
     {
-        if (await context.Products.AnyAsync()) return;
-
         var smartphones = await context.Categories.FirstAsync(c => c.Slug == "smartphones");
         var laptops = await context.Categories.FirstAsync(c => c.Slug == "laptops");
         var audio = await context.Categories.FirstAsync(c => c.Slug == "audio");
@@ -151,12 +185,13 @@ public static class DataSeeder
             new() { Name = "Wireless Mouse Ergonomic", Slug = "wireless-mouse-ergonomic", SKU = "ELEC-002", Price = 59.99m, StockQuantity = 95, CategoryId = laptops.Id, ShortDescription = "Ergonomic wireless mouse", Weight = 0.15m },
         };
 
-        context.Products.AddRange(products);
+        var existingSkus = (await context.Products.Select(p => p.SKU).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        context.Products.AddRange(products.Where(p => !existingSkus.Contains(p.SKU)));
         await context.SaveChangesAsync();
 
         // Add variants to some products
-        var tshirt = await context.Products.FirstAsync(p => p.Slug == "classic-cotton-tshirt");
-        var jeans = await context.Products.FirstAsync(p => p.Slug == "slim-fit-jeans");
+        var tshirt = await context.Products.SingleAsync(p => p.SKU == "CLOTH-001");
+        var jeans = await context.Products.SingleAsync(p => p.SKU == "CLOTH-002");
 
         var variants = new List<ProductVariant>
         {
@@ -171,11 +206,12 @@ public static class DataSeeder
             new() { Name = "32 / Black", SKU = "CLOTH-002-32BK", ProductId = jeans.Id, Size = "32", Color = "Black", PriceAdjustment = 10, StockQuantity = 20 },
         };
 
-        context.ProductVariants.AddRange(variants);
+        var existingVariantSkus = (await context.ProductVariants.Select(v => v.SKU).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        context.ProductVariants.AddRange(variants.Where(v => !existingVariantSkus.Contains(v.SKU)));
 
         // Add images
-        var phone = await context.Products.FirstAsync(p => p.Slug == "premium-smartphone-x1");
-        var laptop = await context.Products.FirstAsync(p => p.Slug == "pro-laptop-15");
+        var phone = await context.Products.SingleAsync(p => p.SKU == "PHONE-001");
+        var laptop = await context.Products.SingleAsync(p => p.SKU == "LAPTOP-001");
 
         var images = new List<ProductImage>
         {
@@ -184,14 +220,15 @@ public static class DataSeeder
             new() { Url = "https://placehold.co/600x400?text=Pro+Laptop+15", AltText = "Pro Laptop 15", ProductId = laptop.Id, IsPrimary = true, DisplayOrder = 1 },
         };
 
-        context.ProductImages.AddRange(images);
+        // Image slots identify defaults without replacing an operator's URL or alt text.
+        var existingImageSlots = (await context.ProductImages.Select(i => new { i.ProductId, i.DisplayOrder }).ToListAsync())
+            .Select(i => (i.ProductId, i.DisplayOrder)).ToHashSet();
+        context.ProductImages.AddRange(images.Where(i => !existingImageSlots.Contains((i.ProductId, i.DisplayOrder))));
         await context.SaveChangesAsync();
     }
 
     private static async Task SeedBannersAsync(ApplicationDbContext context)
     {
-        if (await context.Banners.AnyAsync()) return;
-
         var banners = new List<Banner>
         {
             new() { Title = "Summer Sale", Subtitle = "Up to 50% off on selected items", ImageUrl = "https://placehold.co/1200x400?text=Summer+Sale", LinkUrl = "/products?sale=true", DisplayOrder = 1, Position = "hero", IsActive = true },
@@ -199,14 +236,14 @@ public static class DataSeeder
             new() { Title = "Free Shipping", Subtitle = "On orders over $50", ImageUrl = "https://placehold.co/1200x400?text=Free+Shipping", LinkUrl = "/products", DisplayOrder = 3, Position = "hero", IsActive = true },
         };
 
-        context.Banners.AddRange(banners);
+        var existingSlots = (await context.Banners.Select(b => new { b.Position, b.DisplayOrder }).ToListAsync())
+            .Select(b => (b.Position, b.DisplayOrder)).ToHashSet();
+        context.Banners.AddRange(banners.Where(b => !existingSlots.Contains((b.Position, b.DisplayOrder))));
         await context.SaveChangesAsync();
     }
 
     private static async Task SeedCouponsAsync(ApplicationDbContext context)
     {
-        if (await context.Coupons.AnyAsync()) return;
-
         var coupons = new List<Coupon>
         {
             new() { Code = "WELCOME10", Description = "10% off for new customers", DiscountType = DiscountType.Percentage, DiscountValue = 10, MinimumOrderAmount = 20, StartDate = DateTime.UtcNow, EndDate = DateTime.UtcNow.AddMonths(6), UsageLimit = 1000, IsActive = true },
@@ -214,7 +251,8 @@ public static class DataSeeder
             new() { Code = "FREESHIP", Description = "Free shipping on any order", DiscountType = DiscountType.FreeShipping, DiscountValue = 0, StartDate = DateTime.UtcNow, EndDate = DateTime.UtcNow.AddMonths(1), UsageLimit = 200, IsActive = true },
         };
 
-        context.Coupons.AddRange(coupons);
+        var existingCodes = (await context.Coupons.Select(c => c.Code).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        context.Coupons.AddRange(coupons.Where(c => !existingCodes.Contains(c.Code)));
         await context.SaveChangesAsync();
     }
 }

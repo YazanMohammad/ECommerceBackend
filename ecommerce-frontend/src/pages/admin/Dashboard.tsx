@@ -2,29 +2,29 @@ import { useEffect, useState } from 'react';
 import { DollarSign, ShoppingCart, Users, Package, TrendingUp } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, CartesianGrid } from 'recharts';
 import { dashboardApi } from '../../api/dashboard';
-import type { DashboardStatsDto, RevenueChartDto, TopProductDto, OrdersByStatusDto, RecentOrderDto } from '../../types';
+import { OrderStatus, type DashboardStatsDto, type TopProductDto, type OrderStatusCountDto, type RecentOrderDto } from '../../types';
 
-const statusLabels: Record<number, string> = { 0: 'Pending', 1: 'Processing', 2: 'Shipped', 3: 'Delivered', 4: 'Cancelled', 5: 'Refunded' };
-const COLORS = ['#7c3aed', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+import { orderStatusLabels as statusLabels } from '../../types/orderPresentation';
+const COLORS = ['#1d1d1f', '#626269', '#8b8b93', '#b0b0b8', '#d2d2d7', '#e8e8ed'];
 
 export default function Dashboard() {
     const [stats, setStats] = useState<DashboardStatsDto | null>(null);
-    const [revenue, setRevenue] = useState<RevenueChartDto[]>([]);
+    const [revenue, setRevenue] = useState<{ period: string; revenue: number }[]>([]);
     const [topProducts, setTopProducts] = useState<TopProductDto[]>([]);
-    const [ordersByStatus, setOrdersByStatus] = useState<OrdersByStatusDto[]>([]);
+    const [ordersByStatus, setOrdersByStatus] = useState<OrderStatusCountDto[]>([]);
     const [recentOrders, setRecentOrders] = useState<RecentOrderDto[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         Promise.all([
             dashboardApi.getStats(),
-            dashboardApi.getRevenueChart(12),
+            dashboardApi.getRevenueChart(30),
             dashboardApi.getTopProducts(5),
             dashboardApi.getOrdersByStatus(),
             dashboardApi.getRecentOrders(5),
         ]).then(([s, r, tp, os, ro]) => {
             setStats(s.data ?? null);
-            setRevenue(r.data ?? []);
+            setRevenue(r.data?.labels.map((period, i) => ({ period, revenue: r.data!.values[i] })) ?? []);
             setTopProducts(tp.data ?? []);
             setOrdersByStatus(os.data ?? []);
             setRecentOrders(ro.data ?? []);
@@ -53,7 +53,7 @@ export default function Dashboard() {
             <div className="grid grid-4 mb-lg">
                 {statCards.map((s) => (
                     <div key={s.label} className="stat-card">
-                        <div className="stat-icon" style={{ background: `${s.color}20`, color: s.color }}>
+                        <div className="stat-icon">
                             <s.icon size={22} />
                         </div>
                         <div>
@@ -68,14 +68,14 @@ export default function Dashboard() {
             <div className="grid grid-2 mb-lg">
                 {/* Revenue Chart */}
                 <div className="card">
-                    <h3 style={{ fontWeight: 600, marginBottom: 16 }}><TrendingUp size={16} style={{ verticalAlign: 'middle', marginRight: 6 }} />Revenue (12 months)</h3>
+                    <h3 style={{ fontWeight: 600, marginBottom: 16 }}><TrendingUp size={16} style={{ verticalAlign: 'middle', marginRight: 6 }} />Revenue (30 days)</h3>
                     <ResponsiveContainer width="100%" height={280}>
                         <LineChart data={revenue}>
                             <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
                             <XAxis dataKey="period" stroke="var(--text-muted)" fontSize={12} />
                             <YAxis stroke="var(--text-muted)" fontSize={12} />
                             <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-primary)' }} />
-                            <Line type="monotone" dataKey="revenue" stroke="#7c3aed" strokeWidth={2} dot={{ fill: '#7c3aed' }} />
+                            <Line type="monotone" dataKey="revenue" stroke="#1d1d1f" strokeWidth={2} dot={{ fill: '#1d1d1f' }} />
                         </LineChart>
                     </ResponsiveContainer>
                 </div>
@@ -85,7 +85,7 @@ export default function Dashboard() {
                     <h3 style={{ fontWeight: 600, marginBottom: 16 }}>Orders by Status</h3>
                     <ResponsiveContainer width="100%" height={280}>
                         <PieChart>
-                            <Pie data={ordersByStatus.map((o) => ({ ...o, name: statusLabels[o.status] || 'Unknown' }))} dataKey="count" nameKey="name"
+                            <Pie data={ordersByStatus.map((o) => ({ ...o, name: statusLabels[OrderStatus[o.status as keyof typeof OrderStatus]] ?? 'Unknown' }))} dataKey="count" nameKey="name"
                                 cx="50%" cy="50%" outerRadius={100} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                                 {ordersByStatus.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                             </Pie>
@@ -104,7 +104,7 @@ export default function Dashboard() {
                             <XAxis type="number" stroke="var(--text-muted)" fontSize={12} />
                             <YAxis dataKey="productName" type="category" width={120} stroke="var(--text-muted)" fontSize={11} />
                             <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text-primary)' }} />
-                            <Bar dataKey="totalRevenue" fill="#7c3aed" radius={[0, 4, 4, 0]} />
+                            <Bar dataKey="totalRevenue" fill="#626269" radius={[0, 4, 4, 0]} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
@@ -118,11 +118,11 @@ export default function Dashboard() {
                         </thead>
                         <tbody>
                             {recentOrders.map((o) => (
-                                <tr key={o.id}>
+                                <tr key={o.orderNumber}>
                                     <td style={{ fontWeight: 600 }}>#{o.orderNumber}</td>
                                     <td>{o.customerName}</td>
                                     <td style={{ color: 'var(--accent-light)' }}>${o.totalAmount.toFixed(2)}</td>
-                                    <td><span className="badge badge-info">{statusLabels[o.status]}</span></td>
+                                    <td><span className="badge badge-info">{statusLabels[OrderStatus[o.status as keyof typeof OrderStatus]] ?? 'Unknown'}</span></td>
                                 </tr>
                             ))}
                         </tbody>

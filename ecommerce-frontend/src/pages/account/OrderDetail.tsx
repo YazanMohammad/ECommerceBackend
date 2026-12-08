@@ -3,9 +3,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Package as PackageIcon } from 'lucide-react';
 import { ordersApi } from '../../api/orders';
 import type { OrderDetailDto } from '../../types';
-
-const statusLabels: Record<number, string> = { 0: 'Pending', 1: 'Processing', 2: 'Shipped', 3: 'Delivered', 4: 'Cancelled', 5: 'Refunded' };
-const paymentLabels: Record<number, string> = { 0: 'Credit Card', 1: 'Debit Card', 2: 'PayPal', 3: 'Bank Transfer', 4: 'Cash on Delivery' };
+import { PaymentMethod } from '../../types';
+import { orderStatusLabels as statusLabels, fulfillmentSteps } from '../../types/orderPresentation';
+const paymentLabels: Record<PaymentMethod, string> = {
+    [PaymentMethod.CreditCard]: 'Credit Card',
+    [PaymentMethod.DebitCard]: 'Debit Card',
+    [PaymentMethod.PayPal]: 'PayPal',
+    [PaymentMethod.BankTransfer]: 'Bank Transfer',
+    [PaymentMethod.CashOnDelivery]: 'Cash on Delivery',
+};
 
 export default function OrderDetail() {
     const { id } = useParams<{ id: string }>();
@@ -23,8 +29,8 @@ export default function OrderDetail() {
     if (loading) return <div className="loading-page"><div className="spinner" /></div>;
     if (!order) return <div className="empty-state"><h3>Order not found</h3></div>;
 
-    const steps = ['Pending', 'Processing', 'Shipped', 'Delivered'];
-    const currentStep = order.status <= 3 ? order.status : 0;
+    const steps = fulfillmentSteps.map((status) => statusLabels[status]);
+    const currentStep = fulfillmentSteps.indexOf(order.status);
 
     return (
         <div className="container page fade-in">
@@ -32,7 +38,7 @@ export default function OrderDetail() {
             <div className="page-header flex-between">
                 <div>
                     <h1>Order #{order.orderNumber}</h1>
-                    <p>{new Date(order.orderDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    <p>{new Date(order.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                 </div>
                 <span className="badge badge-info" style={{ fontSize: 'var(--font-sm)', padding: '8px 16px' }}>
                     {statusLabels[order.status]}
@@ -40,7 +46,7 @@ export default function OrderDetail() {
             </div>
 
             {/* Timeline */}
-            {order.status <= 3 && (
+            {currentStep >= 0 && (
                 <div className="card mb-lg">
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: 'var(--font-xs)', color: 'var(--text-muted)' }}>
                         {steps.map((s) => <span key={s}>{s}</span>)}
@@ -53,7 +59,7 @@ export default function OrderDetail() {
                 </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 400px', gap: 32 }}>
+            <div className="checkout-layout">
                 {/* Items */}
                 <div>
                     <div className="card" style={{ padding: 0 }}>
@@ -82,7 +88,7 @@ export default function OrderDetail() {
                 <div>
                     <div className="card mb-lg">
                         <h3 style={{ fontWeight: 600, marginBottom: 12 }}>Payment</h3>
-                        <div className="cart-summary-row"><span>Method</span><span>{paymentLabels[order.payment?.paymentMethod ?? 0]}</span></div>
+                        <div className="cart-summary-row"><span>Method</span><span>{order.payment ? paymentLabels[order.payment.method] ?? 'Unknown' : 'Not recorded'}</span></div>
                         <div className="cart-summary-row"><span>Subtotal</span><span>${order.subTotal.toFixed(2)}</span></div>
                         {order.discountAmount > 0 && (
                             <div className="cart-summary-row"><span>Discount</span><span style={{ color: 'var(--success)' }}>-${order.discountAmount.toFixed(2)}</span></div>

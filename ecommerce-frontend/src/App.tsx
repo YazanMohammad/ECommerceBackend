@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, NavLink, useLocation } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
@@ -22,7 +23,7 @@ import Addresses from './pages/account/Addresses';
 
 // Admin Pages
 import AdminLayout from './pages/admin/AdminLayout';
-import Dashboard from './pages/admin/Dashboard';
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
 import AdminProducts from './pages/admin/AdminProducts';
 import AdminOrders from './pages/admin/AdminOrders';
 import AdminCategories from './pages/admin/AdminCategories';
@@ -32,11 +33,21 @@ import AdminBanners from './pages/admin/AdminBanners';
 import AdminCoupons from './pages/admin/AdminCoupons';
 import AdminSettings from './pages/admin/AdminSettings';
 
-function StorefrontLayout() {
+export function StorefrontLayout() {
+    const { pathname } = useLocation();
     return (
         <>
+            <a href="#main-content" className="skip-link">Skip to content</a>
             <Navbar />
-            <Outlet />
+            <main id="main-content" tabIndex={-1}>
+                {pathname.startsWith('/account/') && (
+                    <nav aria-label="Account navigation" className="container account-nav mt-lg">
+                        <NavLink to="/account/orders">Orders</NavLink>
+                        <NavLink to="/account/addresses">Addresses</NavLink>
+                    </nav>
+                )}
+                <Outlet />
+            </main>
             <Footer />
         </>
     );
@@ -85,7 +96,7 @@ export default function App() {
                         <Route path="/admin" element={
                             <ProtectedRoute requireAdmin><AdminLayout /></ProtectedRoute>
                         }>
-                            <Route index element={<Dashboard />} />
+                            <Route index element={<Suspense fallback={<div className="loading-page" role="status" aria-label="Loading dashboard"><div className="spinner" /></div>}><Dashboard /></Suspense>} />
                             <Route path="products" element={<AdminProducts />} />
                             <Route path="orders" element={<AdminOrders />} />
                             <Route path="categories" element={<AdminCategories />} />

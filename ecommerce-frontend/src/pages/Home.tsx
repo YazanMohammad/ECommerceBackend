@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { productsApi } from '../api/products';
 import { categoriesApi } from '../api/categories';
 import { bannersApi } from '../api/banners';
@@ -38,19 +38,19 @@ export default function Home() {
             {/* Hero */}
             <div className="container" style={{ paddingTop: 32 }}>
                 <div className="hero">
-                    <div className="hero-glow" />
+
                     {heroBanner ? (
                         <div className="hero-content">
                             <h1>{heroBanner.title}</h1>
-                            <p>{heroBanner.subtitle || 'Discover our curated collection of premium products'}</p>
+                            {heroBanner.subtitle && <p>{heroBanner.subtitle}</p>}
                             <Link to={heroBanner.linkUrl || '/products'} className="btn btn-primary btn-lg">
                                 Shop Now <ArrowRight size={18} />
                             </Link>
                         </div>
                     ) : (
                         <div className="hero-content">
-                            <h1>Discover Premium Products</h1>
-                            <p>Curated collections, unbeatable prices, and exceptional quality — all in one place.</p>
+                            <h1>Find your next favourite.</h1>
+                            <p>Explore products, browse categories, and find what works for you.</p>
                             <Link to="/products" className="btn btn-primary btn-lg">
                                 Shop Now <ArrowRight size={18} />
                             </Link>
@@ -59,26 +59,6 @@ export default function Home() {
                 </div>
             </div>
 
-            {/* Value Props */}
-            <div className="container mb-lg">
-                <div className="grid grid-3">
-                    <div className="card" style={{ textAlign: 'center' }}>
-                        <Zap size={28} color="var(--accent-light)" style={{ margin: '0 auto 12px' }} />
-                        <h3 style={{ fontWeight: 600, marginBottom: 4 }}>Fast Delivery</h3>
-                        <p style={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>Free shipping on orders over $50</p>
-                    </div>
-                    <div className="card" style={{ textAlign: 'center' }}>
-                        <Sparkles size={28} color="var(--accent-light)" style={{ margin: '0 auto 12px' }} />
-                        <h3 style={{ fontWeight: 600, marginBottom: 4 }}>Premium Quality</h3>
-                        <p style={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>Handpicked products you'll love</p>
-                    </div>
-                    <div className="card" style={{ textAlign: 'center' }}>
-                        <TrendingUp size={28} color="var(--accent-light)" style={{ margin: '0 auto 12px' }} />
-                        <h3 style={{ fontWeight: 600, marginBottom: 4 }}>Best Prices</h3>
-                        <p style={{ fontSize: 'var(--font-sm)', color: 'var(--text-muted)' }}>Competitive pricing guaranteed</p>
-                    </div>
-                </div>
-            </div>
 
             {/* Categories */}
             {categories.length > 0 && (

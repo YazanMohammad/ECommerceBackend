@@ -45,7 +45,7 @@ export default function Cart() {
                 </button>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: 32 }}>
+            <div className="cart-layout">
                 {/* Cart Items */}
                 <div className="card" style={{ padding: 0 }}>
                     {cart.items.map((item) => (
@@ -67,12 +67,12 @@ export default function Cart() {
                                 </div>
                             </div>
                             <div className="quantity-selector">
-                                <button onClick={() => updateItem(item.id, Math.max(1, item.quantity - 1))}>−</button>
+                                <button aria-label={`Decrease quantity for ${item.productName}`} onClick={() => updateItem(item.id, Math.max(1, item.quantity - 1))}>−</button>
                                 <span>{item.quantity}</span>
-                                <button onClick={() => updateItem(item.id, item.quantity + 1)}>+</button>
+                                <button aria-label={`Increase quantity for ${item.productName}`} onClick={() => updateItem(item.id, item.quantity + 1)}>+</button>
                             </div>
                             <div className="cart-item-price">${item.totalPrice.toFixed(2)}</div>
-                            <button className="btn btn-ghost" onClick={() => { removeItem(item.id); toast.success('Removed'); }}>
+                            <button aria-label={`Remove ${item.productName}`} className="btn btn-ghost" onClick={() => { removeItem(item.id); toast.success('Removed'); }}>
                                 <Trash2 size={16} color="var(--danger)" />
                             </button>
                         </div>

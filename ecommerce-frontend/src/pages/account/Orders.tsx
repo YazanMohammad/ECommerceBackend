@@ -4,13 +4,7 @@ import { Package, Eye } from 'lucide-react';
 import { ordersApi } from '../../api/orders';
 import Pagination from '../../components/Pagination';
 import type { OrderDto } from '../../types';
-
-const statusColors: Record<number, string> = {
-    0: 'badge-warning', 1: 'badge-info', 2: 'badge-info', 3: 'badge-success', 4: 'badge-danger', 5: 'badge-neutral',
-};
-const statusLabels: Record<number, string> = {
-    0: 'Pending', 1: 'Processing', 2: 'Shipped', 3: 'Delivered', 4: 'Cancelled', 5: 'Refunded',
-};
+import { orderStatusLabels as statusLabels, orderStatusColors as statusColors } from '../../types/orderPresentation';
 
 export default function Orders() {
     const [orders, setOrders] = useState<OrderDto[]>([]);
@@ -41,7 +35,7 @@ export default function Orders() {
                 </div>
             ) : (
                 <>
-                    <div className="table-container">
+                    <div className="table-container" tabIndex={0} role="region" aria-label="My orders table">
                         <table>
                             <thead>
                                 <tr>
@@ -52,7 +46,7 @@ export default function Orders() {
                                 {orders.map((o) => (
                                     <tr key={o.id}>
                                         <td style={{ fontWeight: 600 }}>#{o.orderNumber}</td>
-                                        <td>{new Date(o.orderDate).toLocaleDateString()}</td>
+                                        <td>{new Date(o.createdAt).toLocaleDateString()}</td>
                                         <td>{o.itemCount} items</td>
                                         <td style={{ fontWeight: 600, color: 'var(--accent-light)' }}>${o.totalAmount.toFixed(2)}</td>
                                         <td><span className={`badge ${statusColors[o.status] ?? 'badge-neutral'}`}>{statusLabels[o.status] ?? 'Unknown'}</span></td>

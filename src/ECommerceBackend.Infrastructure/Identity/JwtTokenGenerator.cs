@@ -10,6 +10,7 @@ namespace ECommerceBackend.Infrastructure.Identity;
 
 public class JwtTokenGenerator
 {
+    public const string SecurityStampClaimType = "security_stamp";
     private readonly IConfiguration _configuration;
 
     public JwtTokenGenerator(IConfiguration configuration)
@@ -22,6 +23,7 @@ public class JwtTokenGenerator
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id),
+            new(SecurityStampClaimType, user.SecurityStamp!),
             new(ClaimTypes.Email, user.Email!),
             new(ClaimTypes.Name, $"{user.FirstName} {user.LastName}"),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
@@ -66,6 +68,7 @@ public class JwtTokenGenerator
             ValidateIssuer = true,
             ValidIssuer = _configuration["JwtSettings:Issuer"],
             ValidateIssuerSigningKey = true,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             IssuerSigningKey = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(_configuration["JwtSettings:Key"]!)),
             ValidateLifetime = false

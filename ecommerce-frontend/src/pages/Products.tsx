@@ -53,23 +53,23 @@ export default function Products() {
                 <p>{search ? `Results for "${search}"` : 'Browse our collection'}</p>
             </div>
 
-            <div style={{ display: 'flex', gap: 32 }}>
+            <div className="catalog-layout">
                 {/* Sidebar */}
                 <div className="sidebar">
                     <div className="sidebar-section">
                         <h3><SlidersHorizontal size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />Categories</h3>
-                        <div
+                        <button type="button" aria-pressed={!categoryId}
                             className={`sidebar-option ${!categoryId ? 'active' : ''}`}
                             onClick={() => updateParam('categoryId', undefined)}
-                        >All Categories</div>
+                        >All Categories</button>
                         {categories.map((c) => (
-                            <div
+                            <button type="button" aria-pressed={categoryId === c.id}
                                 key={c.id}
                                 className={`sidebar-option ${categoryId === c.id ? 'active' : ''}`}
                                 onClick={() => updateParam('categoryId', String(c.id))}
                             >
-                                {c.name} <span style={{ marginLeft: 'auto', opacity: 0.5 }}>({c.productCount})</span>
-                            </div>
+                                {c.name} <span style={{ marginLeft: 'auto' }}>({c.productCount})</span>
+                            </button>
                         ))}
                     </div>
 
@@ -81,7 +81,7 @@ export default function Products() {
                             { label: 'Price: High to Low', value: 'price', desc: true },
                             { label: 'Top Rated', value: 'averageRating', desc: true },
                         ].map((opt) => (
-                            <div
+                            <button type="button" aria-pressed={sortBy === opt.value && sortDescending === opt.desc}
                                 key={opt.label}
                                 className={`sidebar-option ${sortBy === opt.value && sortDescending === opt.desc ? 'active' : ''}`}
                                 onClick={() => {
@@ -91,7 +91,7 @@ export default function Products() {
                                     p.set('page', '1');
                                     setSearchParams(p);
                                 }}
-                            >{opt.label}</div>
+                            >{opt.label}</button>
                         ))}
                     </div>
 
@@ -102,6 +102,7 @@ export default function Products() {
                                 type="number"
                                 className="form-input"
                                 placeholder="Min"
+                                aria-label="Minimum price"
                                 style={{ width: 80 }}
                                 value={minPrice ?? ''}
                                 onChange={(e) => updateParam('minPrice', e.target.value || undefined)}
@@ -111,6 +112,7 @@ export default function Products() {
                                 type="number"
                                 className="form-input"
                                 placeholder="Max"
+                                aria-label="Maximum price"
                                 style={{ width: 80 }}
                                 value={maxPrice ?? ''}
                                 onChange={(e) => updateParam('maxPrice', e.target.value || undefined)}

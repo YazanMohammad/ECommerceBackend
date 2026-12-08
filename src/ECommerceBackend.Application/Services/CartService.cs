@@ -1,4 +1,3 @@
-using AutoMapper;
 using ECommerceBackend.Application.Common;
 using ECommerceBackend.Application.DTOs.Cart;
 using ECommerceBackend.Application.Interfaces;
@@ -25,16 +24,36 @@ public class CartService : ICartService
 
     public async Task<CartDto> AddToCartAsync(string userId, AddToCartDto dto)
     {
-        var cart = await GetOrCreateCartAsync(userId);
+        if (dto.Quantity <= 0)
+            throw new BadRequestException("Quantity must be greater than zero.");
+
+        var cart = await FindCartAsync(userId) ?? new Cart { UserId = userId };
+        foreach (var line in cart.Items)
+            ValidateProduct(line.Product);
 
         var product = await _unitOfWork.Repository<Product>().GetByIdAsync(dto.ProductId)
             ?? throw new NotFoundException(nameof(Product), dto.ProductId);
 
+        ValidateProduct(product);
+
+        var variant = dto.ProductVariantId.HasValue
+            ? await _unitOfWork.Repository<ProductVariant>().GetByIdAsync(dto.ProductVariantId.Value)
+            : null;
+        ValidateVariant(product, dto.ProductVariantId, variant);
+        ValidatePrice(product, variant);
+
         var existingItem = cart.Items.FirstOrDefault(i =>
             i.ProductId == dto.ProductId && i.ProductVariantId == dto.ProductVariantId);
 
+        var requestedQuantity = (long)(existingItem?.Quantity ?? 0) + dto.Quantity;
+        ValidateQuantityTotal(cart.Items, requestedQuantity, existingItem);
+        ValidateProductStock(cart.Items, product, requestedQuantity, existingItem);
+        ValidateVariantStock(cart.Items, variant, requestedQuantity, existingItem);
+
         if (existingItem != null)
         {
+            if ((long)existingItem.Quantity + dto.Quantity > int.MaxValue)
+                throw new BadRequestException("Requested quantity is too large.");
             existingItem.Quantity += dto.Quantity;
         }
         else
@@ -47,6 +66,8 @@ public class CartService : ICartService
             });
         }
 
+        if (cart.Id == 0)
+            await _unitOfWork.Repository<Cart>().AddAsync(cart);
         await _unitOfWork.SaveChangesAsync();
 
         // Reload to get product data
@@ -56,16 +77,26 @@ public class CartService : ICartService
 
     public async Task<CartDto> UpdateCartItemAsync(string userId, int cartItemId, UpdateCartItemDto dto)
     {
+        if (dto.Quantity < 0)
+            throw new BadRequestException("Quantity cannot be negative.");
+
         var cart = await GetOrCreateCartAsync(userId);
         var item = cart.Items.FirstOrDefault(i => i.Id == cartItemId)
             ?? throw new NotFoundException(nameof(CartItem), cartItemId);
 
-        if (dto.Quantity <= 0)
+        if (dto.Quantity == 0)
         {
             cart.Items.Remove(item);
         }
         else
         {
+            foreach (var line in cart.Items)
+                ValidateProduct(line.Product);
+            ValidateVariant(item.Product, item.ProductVariantId, item.ProductVariant);
+            ValidatePrice(item.Product, item.ProductVariant);
+            ValidateQuantityTotal(cart.Items, dto.Quantity, item);
+            ValidateProductStock(cart.Items, item.Product, dto.Quantity, item);
+            ValidateVariantStock(cart.Items, item.ProductVariant, dto.Quantity, item);
             item.Quantity = dto.Quantity;
         }
 
@@ -97,10 +128,7 @@ public class CartService : ICartService
 
     private async Task<Cart> GetOrCreateCartAsync(string userId)
     {
-        var cart = await _unitOfWork.Repository<Cart>().Query()
-            .Include(c => c.Items).ThenInclude(ci => ci.Product).ThenInclude(p => p.Images)
-            .Include(c => c.Items).ThenInclude(ci => ci.ProductVariant)
-            .FirstOrDefaultAsync(c => c.UserId == userId);
+        var cart = await FindCartAsync(userId);
 
         if (cart == null)
         {
@@ -112,10 +140,68 @@ public class CartService : ICartService
         return cart;
     }
 
+    private async Task<Cart?> FindCartAsync(string userId)
+    {
+        var cart = await _unitOfWork.Repository<Cart>().Query()
+            .Include(c => c.Items).ThenInclude(ci => ci.ProductVariant)
+            .FirstOrDefaultAsync(c => c.UserId == userId);
+        if (cart != null)
+        {
+            // Keep orphaned lines visible so they can be rejected or explicitly removed.
+            var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToArray();
+            await _unitOfWork.Repository<Product>().Query().Include(p => p.Images)
+                .Where(p => productIds.Contains(p.Id)).LoadAsync();
+        }
+        return cart;
+    }
+
+    internal static void ValidateProduct(Product? product)
+    {
+        if (product == null || !product.IsActive)
+            throw new BadRequestException("Product is unavailable.");
+    }
+
+    internal static void ValidateVariant(Product product, int? variantId, ProductVariant? variant)
+    {
+        if (variantId.HasValue && (variant == null || !variant.IsActive || variant.ProductId != product.Id))
+            throw new BadRequestException("Product variant is unavailable or does not belong to the product.");
+    }
+
+    internal static void ValidatePrice(Product product, ProductVariant? variant)
+    {
+        if (product.Price + (variant?.PriceAdjustment ?? 0) <= 0)
+            throw new BadRequestException("Product price must be greater than zero.");
+    }
+
+    private static void ValidateQuantityTotal(IEnumerable<CartItem> items, long quantity, CartItem? replacedItem)
+    {
+        if (items.Where(i => i != replacedItem).Sum(i => (long)i.Quantity) + quantity > int.MaxValue)
+            throw new BadRequestException("Requested quantity is too large.");
+    }
+
+    private static void ValidateProductStock(IEnumerable<CartItem> items, Product product, long quantity, CartItem? replacedItem)
+    {
+        var productQuantity = items.Where(i => i != replacedItem && i.ProductId == product.Id)
+            .Sum(i => (long)i.Quantity) + quantity;
+        if (product.TrackInventory && productQuantity > product.StockQuantity)
+            throw new BadRequestException($"Insufficient stock for {product.Name}.");
+    }
+
+    private static void ValidateVariantStock(IEnumerable<CartItem> items, ProductVariant? variant, long quantity, CartItem? replacedItem)
+    {
+        if (variant == null) return;
+        var variantQuantity = items.Where(i => i != replacedItem && i.ProductVariantId == variant.Id)
+            .Sum(i => (long)i.Quantity) + quantity;
+        if (variantQuantity > variant.StockQuantity)
+            throw new BadRequestException($"Insufficient stock for variant {variant.Name}.");
+    }
+
     private static CartDto MapCartToDto(Cart cart)
     {
         var items = cart.Items.Select(i =>
         {
+            if (i.Product == null)
+                throw new BadRequestException("Product is unavailable.");
             var price = i.Product.Price + (i.ProductVariant?.PriceAdjustment ?? 0);
             return new CartItemDto
             {
